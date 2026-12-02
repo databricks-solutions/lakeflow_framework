@@ -32,6 +32,30 @@ class TestStandardSpecTransformer:
         flow = next(iter(flow_group["flows"].values()))
         assert flow["flowType"] == FlowType.APPEND_VIEW
 
+    @pytest.mark.parametrize("database, expected", [
+        ("db", "db.tgt"),
+        (None, "tgt"),
+        ("", "tgt"),  # previously produced ".tgt", which the runtime never matches
+    ])
+    def test_flow_target_table_matches_runtime_name(self, pipeline_context, database, expected):
+        target_details = {"table": "tgt"}
+        if database is not None:
+            target_details["database"] = database
+        spec = {
+            "dataFlowId": "flow1",
+            "dataFlowGroup": "grp",
+            "dataFlowType": "standard",
+            "sourceViewName": "v_source",
+            "sourceType": "delta",
+            "sourceDetails": {"database": "db", "table": "src"},
+            "mode": Mode.STREAM,
+            "targetFormat": "delta",
+            "targetDetails": target_details,
+        }
+        result = StandardSpecTransformer().transform(spec)
+        flow = next(iter(result["flowGroups"][0]["flows"].values()))
+        assert flow["flowDetails"]["targetTable"] == expected
+
     def test_uses_merge_flow_when_cdc_settings_present(self, pipeline_context):
         transformer = StandardSpecTransformer()
         spec = {
@@ -89,6 +113,28 @@ class TestMaterializedViewSpecTransformer:
         assert mv_spec["targetDetails"]["type"] == TableType.MATERIALIZED_VIEW
         flow = next(iter(mv_spec["flowGroups"][0]["flows"].values()))
         assert flow["flowType"] == FlowType.MATERIALIZED_VIEW
+        # Issue #180: must match the runtime's qualified target name.
+        assert flow["flowDetails"]["targetTable"] == "db.mv_orders"
+
+    def test_flow_target_table_unqualified_without_database(self, pipeline_context):
+        spec = {
+            "dataFlowId": "mv_flow",
+            "dataFlowGroup": "grp",
+            "dataFlowType": "materialized_view",
+            "materializedViews": {
+                "mv_orders": {
+                    "sqlPath": "mv_orders.sql",
+                    "sourceView": {
+                        "sourceViewName": "v_orders",
+                        "sourceType": SourceType.DELTA,
+                        "sourceDetails": {"database": "db", "table": "orders"},
+                    },
+                }
+            },
+        }
+        mv_spec = MaterializedViewSpecTransformer().transform(spec)[0]
+        flow = next(iter(mv_spec["flowGroups"][0]["flows"].values()))
+        assert flow["flowDetails"]["targetTable"] == "mv_orders"
 
 
 class TestSpecTransformerFactory:

@@ -4,6 +4,7 @@ import pyspark.sql.types as T
 
 from lakeflow_framework.constants import SystemColumns
 import lakeflow_framework.pipeline_config as pipeline_config
+import lakeflow_framework.utility as utility
 
 from .cdc_snapshot import CDCSnapshotFlow
 from .dataflow_config import DataFlowConfig
@@ -406,6 +407,8 @@ class DataFlow:
         """Create a flow and its associated views."""
         self.logger.info("Creating Views...")
 
+        self._qualify_flow_target(flow, staging_tables)
+
         # Prepare Flow Configuration
         is_target = self.is_target(flow.targetTable)
         flow_config = self._prepare_flow_config(flow, staging_tables)
@@ -559,6 +562,38 @@ class DataFlow:
         ]
         
         return exceptions
+
+    def _qualify_flow_target(self, flow: BaseFlow, staging_tables: Dict[str, StagingTable]) -> None:
+        """Rewrite a bare main-target name in ``flow.targetTable`` as ``database.table``.
+
+        The runtime qualifies the main target with its database. A flow that names it
+        unqualified would otherwise be treated as a missing staging table.
+        If a staging table has the same name, with or without its database, the
+        name is left alone so the flow never moves to the main target silently.
+        Sink targets have no ``database``, so they are never rewritten.
+        """
+        name = flow.targetTable
+        database = getattr(self.target_details, "database", None)
+        if (
+            not database
+            or self.is_target(name)
+            or name in staging_tables
+            or name in self._bare_staging_names(staging_tables)
+        ):
+            return
+        qualified = utility.qualify_table_name(name, database)
+        if qualified == self.target_details.table:
+            self.logger.debug("Qualifying flow '%s' target '%s' as '%s'", flow.flowName, name, qualified)
+            flow.flowDetails["targetTable"] = qualified
+
+    @staticmethod
+    def _bare_staging_names(staging_tables: Dict[str, StagingTable]) -> set:
+        """Staging table names without their ``database.`` prefix."""
+        names = set()
+        for key, staging in staging_tables.items():
+            prefix = f"{staging.database}." if staging.database else ""
+            names.add(key[len(prefix):] if prefix and key.startswith(prefix) else key)
+        return names
 
     def is_target(self, name: str) -> bool:
         """Check if the table is the target."""

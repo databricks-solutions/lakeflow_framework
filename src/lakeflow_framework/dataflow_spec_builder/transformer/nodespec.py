@@ -18,8 +18,10 @@ table/source detail.
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple, Set, Union
 
-from .base import BaseSpecTransformer
+import lakeflow_framework.utility as utility
 from lakeflow_framework.dataflow.enums import FlowType, Mode, TableType, TargetType
+
+from .base import BaseSpecTransformer
 
 
 # The single snake_case -> camelCase map. Identity keys (database, table, path,
@@ -349,12 +351,8 @@ class NodespecSpecTransformer(BaseSpecTransformer):
         enabled = target.get("enabled", True)
         inputs = self._inputs(target)
 
-        # A flow's targetTable must match the target as the runtime resolves it.
-        # When the target config carries a `database`, the runtime folds it into
-        # the qualified table name (`database.table`), and is_target / staging
-        # lookups compare against that qualified name — so the flow's targetTable
-        # must be qualified too. Staging targets (no database) stay unqualified.
-        target_ref = f"{cfg['database']}.{table}" if cfg.get("database") else table
+        # Name the flow's target the way the runtime names the table.
+        target_ref = utility.qualify_table_name(table, cfg.get("database"))
 
         if not inputs:  # only valid for snapshot CDC targets (snapshot reads its source directly)
             snap = cfg.get("cdc_snapshot_settings") or {}
@@ -433,8 +431,7 @@ class NodespecSpecTransformer(BaseSpecTransformer):
     def _mv_spec(self, spec_data: Dict, target: Dict, sources: List[Dict]) -> Dict:
         cfg = target.get("config", {})
         mv = cfg.get("table")
-        # Must match the runtime's qualified name (see _add_flows).
-        target_ref = f"{cfg['database']}.{mv}" if cfg.get("database") else mv
+        target_ref = utility.qualify_table_name(mv, cfg.get("database"))
         # All table settings (including MV-only `private`) live top-level on the config.
         details = {"table": mv, "type": TableType.MATERIALIZED_VIEW, **_camel(cfg, _HANDLED)}
 

@@ -197,6 +197,37 @@ class TestNodespecMaterializedView:
         assert flow["flowType"] == FlowType.MATERIALIZED_VIEW
         assert flow["flowDetails"]["targetTable"] == "my_database.my_table"
 
+    def test_mv_with_database_fed_by_sql_transformation(self, pipeline_context):
+        """Issue #180 as reported: source -> SQL transformation -> MV with a database."""
+        spec = _spec(
+            _source(name="v_mv_source", table="customer"),
+            {
+                "name": "t_revenue",
+                "node_type": "transformation",
+                "transformation_type": "sql",
+                "config": {"sql_statement": "SELECT * FROM stream(v_mv_source)"},
+            },
+            {
+                "name": "dim_revenue_company_target",
+                "node_type": "target",
+                "config": {
+                    "table_type": "mv",
+                    "database": "my_database",
+                    "table": "my_table",
+                    "sources": ["t_revenue"],
+                },
+            },
+        )
+        results = NodespecSpecTransformer().transform(spec)
+        mv_spec = next(
+            s for s in (results if isinstance(results, list) else [results])
+            if s["targetDetails"].get("type") == TableType.MATERIALIZED_VIEW
+        )
+        flows = list(mv_spec["flowGroups"][0]["flows"].values())
+        assert len(flows) == 1
+        assert flows[0]["flowType"] == FlowType.MATERIALIZED_VIEW
+        assert flows[0]["flowDetails"]["targetTable"] == "my_database.my_table"
+
 
 class TestNodespecChainedTransformations:
     """A transformation can read another transformation's view. SDP builds the

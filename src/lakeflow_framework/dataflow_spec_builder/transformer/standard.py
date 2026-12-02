@@ -1,7 +1,9 @@
 from typing import Dict
 
-from .base import BaseSpecTransformer
+import lakeflow_framework.utility as utility
 from lakeflow_framework.dataflow.enums import FlowType, Mode, TableType
+
+from .base import BaseSpecTransformer
 
 
 class StandardSpecTransformer(BaseSpecTransformer):
@@ -66,9 +68,9 @@ class StandardSpecTransformer(BaseSpecTransformer):
         target_details = spec_data.get("targetDetails", {})
         target_format = spec_data.get("targetFormat")
         if target_format == "delta":
-            target_database = target_details.get("database", None)
-            target_table = target_details.get("table", None)
-            target_table = target_table if target_database is None else f"{target_database}.{target_table}"
+            target_table = utility.qualify_table_name(
+                target_details.get("table"), target_details.get("database")
+            )
         elif target_format.lower().endswith("sink"):
             target_table = target_details.get("name")
         else:

@@ -492,6 +492,15 @@ def list_sub_paths(path: str) -> List[str]:
     return [x for x in os.listdir(path) if os.path.isdir(os.path.join(path, x))]
 
 
+def qualify_table_name(table: str, database: str | None = None) -> str:
+    """Return ``database.table`` when a database is set, otherwise ``table``.
+
+    This is the one rule the runtime uses to name target and staging tables.
+    Spec builders use it too, so a flow's ``targetTable`` matches its target.
+    """
+    return f"{database}.{table}" if database else table
+
+
 def merge_dicts(*dicts: Dict) -> Dict:
     """Merge dictionaries into a single dictionary."""
     return reduce(lambda a, b: {**a, **b} if b is not None else a, dicts, {})
