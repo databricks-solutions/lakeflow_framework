@@ -1,6 +1,8 @@
 from dataclasses import dataclass, field
 from typing import Dict
 
+import lakeflow_framework.utility as utility
+
 from .flows import BaseFlow, FlowFactory
 from .targets import StagingTable
 from .view import View
@@ -46,10 +48,8 @@ class FlowGroup:
     def get_staging_tables(self) -> Dict[str, StagingTable]:
         """Retrieve the staging tables."""
         staging_tables = {}
-        for key, value in self.stagingTables.items():
-            table = key
-            if value.get("database", None):
-                key = f"{value['database']}.{key}"
+        for table, value in self.stagingTables.items():
+            key = utility.qualify_table_name(table, value.get("database"))
             if key in staging_tables:
                 raise ValueError(f"Multiple staging tables found with the same name: {key}")
             staging_tables[key] = StagingTable(table=table, **value)

@@ -387,6 +387,12 @@ The `flowDetails` object contains the following properties:
      - ``string``
      - The source view for the merge flow.
 
+.. note::
+
+   When ``targetDetails`` sets a ``database``, a flow's ``targetTable`` can name the main
+   target as ``database.table`` or as the bare ``table``. A staging table with the same
+   bare name always takes precedence.
+
 .. _dataflow-spec-flows-view-configuration:
 
 View Configuration

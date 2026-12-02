@@ -280,6 +280,108 @@ class TestDataFlowHelpers:
         assert config.target_config_flags == ["disableOperationalMetadata"]
 
 
+class TestDataFlowQualifyFlowTarget:
+    """Issue #180: a flow may name the main target without its database."""
+
+    @staticmethod
+    def _dataflow(**target):
+        details = {"database": "my_db", "table": "orders", "type": "st", **target}
+        return DataFlow(_streaming_spec(
+            targetDetails=details,
+            cdcSettings={"keys": ["id"], "sequence_by": "updated_at", "scd_type": "1"},
+        ))
+
+    @staticmethod
+    def _flow(target_table):
+        return FlowAppendSql(
+            flowName="f_load",
+            flowType="append_sql",
+            flowDetails={"targetTable": target_table, "sqlStatement": "SELECT 1"},
+        )
+
+    def test_bare_main_target_is_qualified(self, pipeline_context):
+        dataflow = self._dataflow()
+        flow = self._flow("orders")
+        dataflow._qualify_flow_target(flow, {})
+        assert flow.targetTable == "my_db.orders"
+        # Previously raised "Staging table not found for CDC settings retrieval: orders"
+        assert dataflow._get_cdc_settings(flow, {})["cdc_settings"].keys == ["id"]
+
+    def test_qualified_main_target_is_unchanged(self, pipeline_context):
+        flow = self._flow("my_db.orders")
+        self._dataflow()._qualify_flow_target(flow, {})
+        assert flow.targetTable == "my_db.orders"
+
+    def test_staging_table_with_same_bare_name_wins(self, pipeline_context):
+        staging = StagingTable(table="orders", type="st")
+        flow = self._flow("orders")
+        self._dataflow()._qualify_flow_target(flow, {"orders": staging})
+        assert flow.targetTable == "orders"
+
+    def test_bare_name_of_qualified_staging_table_is_not_rerouted(self, pipeline_context):
+        """A staging table in another database keeps its bare reference; it must not
+        be silently moved to the main target."""
+        staging_tables = FlowGroup(
+            flowGroupId="main", flows={},
+            stagingTables={"orders": {"database": "stg_db", "type": "st"}},
+        ).get_staging_tables()
+        assert list(staging_tables) == ["stg_db.orders"]
+        dataflow = self._dataflow()
+        flow = self._flow("orders")
+        dataflow._qualify_flow_target(flow, staging_tables)
+        assert flow.targetTable == "orders"
+        with pytest.raises(ValueError, match="Staging table not found"):
+            dataflow._get_cdc_settings(flow, staging_tables)
+
+    def test_unrelated_name_is_unchanged(self, pipeline_context):
+        flow = self._flow("other_table")
+        self._dataflow()._qualify_flow_target(flow, {})
+        assert flow.targetTable == "other_table"
+
+    def test_no_database_is_a_noop(self, pipeline_context):
+        dataflow = DataFlow(_streaming_spec(targetDetails={"table": "orders", "type": "st"}))
+        flow = self._flow("orders")
+        dataflow._qualify_flow_target(flow, {})
+        assert flow.targetTable == "orders"
+
+    def test_sink_target_is_never_rewritten(self, pipeline_context):
+        spec = DataflowSpec(
+            dataFlowId="sink_flow",
+            dataFlowGroup="grp",
+            dataFlowType="standard",
+            targetFormat=TargetType.KAFKA_SINK,
+            targetDetails={"name": "kafka_out"},
+            flowGroups=[],
+        )
+        flow = self._flow("kafka_out")
+        DataFlow(spec)._qualify_flow_target(flow, {})
+        assert flow.targetTable == "kafka_out"
+
+    def test_mv_flow_with_bare_target_resolves_as_main_target(self, pipeline_context, monkeypatch):
+        """The reported #180 shape: an MV target with a database and a bare flow target."""
+        monkeypatch.setattr("lakeflow_framework.dataflow.view.View.create_view",
+                            lambda self, *a, **k: None)
+        dataflow = DataFlow(_streaming_spec(targetDetails={
+            "database": "my_database", "table": "my_table", "type": "mv", "sourceView": "v_src",
+        }))
+        flow = FlowGroup(flowGroupId="main", flows={"f_mv": {
+            "flowType": "materialized_view",
+            "flowDetails": {"targetTable": "my_table", "sourceView": "v_src"},
+            "views": {"v_src": {"mode": "batch", "sourceType": "delta",
+                                "sourceDetails": {"database": "db", "table": "src"}}},
+        }}).get_flows()["f_mv"]
+        # Previously raised "Staging table not found for CDC settings retrieval: my_table"
+        dataflow._create_flow(flow, {})
+        assert flow.targetTable == "my_database.my_table"
+
+    def test_create_flow_qualifies_before_lookups(self, pipeline_context, monkeypatch):
+        seen = []
+        monkeypatch.setattr(FlowAppendSql, "create_flow",
+                            lambda self, *a, **k: seen.append(self.targetTable))
+        self._dataflow()._create_flow(self._flow("orders"), {})
+        assert seen == ["my_db.orders"]
+
+
 class TestDataFlowStandaloneViews:
     """Flow-group ``views`` are created before the flows, independent of them."""
 
