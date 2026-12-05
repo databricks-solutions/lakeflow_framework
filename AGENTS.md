@@ -1,0 +1,96 @@
+# Agent instructions for Lakeflow Framework
+
+This file is the single source of truth for contributor standards and for how AI agents work in this repository. It is read by Codex and Cursor directly, and by Claude Code through `CLAUDE.md`. Procedures live in `.agents/skills/`. Tool-specific files (`.cursor/`, `.claude/`) are thin wrappers that point here.
+
+Contributors and agents should follow these rules whether or not they use an AI tool.
+
+## Guiding principles
+
+Apply these when accepting an issue, designing a change, and reviewing a diff.
+
+1. **Keep it simple.** Write the minimum code that solves the problem. No features, flags, or abstractions for hypothetical needs.
+2. **Wrap product features, do not replicate them.** Expose Databricks and Lakeflow Spark Declarative Pipelines (SDP) capabilities through framework metadata (dataflow specs, templates, parameters). Link to official Databricks documentation instead of copying it.
+3. **Do not duplicate Databricks Asset Bundles (DABs).** Pipelines, Lakeflow connectors, jobs, and other resources that DABs already manages are out of scope. Use a documented DABs workaround only where DABs has a real CLI or resource gap.
+
+## Issue acceptance (Gate 1)
+
+An issue is accepted when all of these hold:
+
+- The problem is stated with a concrete symptom or use case, and the bug template fields or feature template fields are filled in.
+- It passes the three principles above.
+- It is not a duplicate of an open issue. If several issues share a root cause, group them under one fix.
+- It is safe to make public. Do not include unreleased or private-preview feature details unless they are approved for disclosure.
+
+## Code standards
+
+- Format Python with `yapf` using `.style.yapf`.
+- Match the patterns of neighbouring code: module layout, naming, error handling, logging, config and schema conventions, and docstring style. Existing repo patterns win over generic best practice.
+- Do not duplicate an existing helper or utility. Reuse it.
+- Changes are backwards compatible and additive unless the issue explicitly requires a breaking change, which needs maintainer coordination.
+- Prefer configuration in dataflow specs over custom Python transforms.
+- Use `snake_case` in docs and samples. Accept camelCase aliases where the framework already supports them.
+- Keep changes focused. Do not refactor unrelated code in the same PR. Remove dead code that your change makes unused.
+- Samples use realistic staging data. Do not fudge gold-layer logic to make a sample pass.
+
+## Performance standards
+
+- Prefer native Spark functions over Python UDFs.
+- Avoid driver-side `collect()` on data-sized results and avoid unnecessary shuffles or wide joins.
+- Avoid repeated schema inference or repeated reads of the same source.
+- Avoid per-row Python loops when building dataflows. Build them from metadata in bulk.
+- Keep memory use bounded on hot paths.
+
+## Security standards
+
+- Never commit secrets, tokens, workspace hosts, profile names, or private endpoints. Runtime configuration belongs in gitignored local files or managed configuration.
+- Validate spec-derived SQL and expressions. Do not build SQL or expressions from unvalidated input.
+- Do not use `eval`, `exec`, `pickle` on untrusted data, or shell `subprocess` with interpolated input.
+- Reject or normalise user-supplied paths that could escape their intended root.
+- Pin and justify new dependencies, and check their license and provenance.
+- Grant least privilege in bundle resources and workflow permissions. Do not widen `GITHUB_TOKEN` permissions for workflows that run on pull requests.
+- Do not log PII or credentials. Do not put real customer data in samples.
+
+## Test ladder
+
+Run the tiers that match the change. CI runs most of them on every pull request.
+
+| Tier | Command | When |
+|------|---------|------|
+| Unit | `pytest tests/ -m "not integration and not spark" -q` | Always |
+| Integration | `pytest tests/ -m integration` | `src/`, schemas, or samples change |
+| Sample validation | `python scripts/validate_dataflows.py samples/` (or the affected bundle) | Samples or dataflow specs change |
+| Docs spelling | `bash scripts/ci/docs_spelling_check.sh` | `docs/` changes |
+| Docs HTML | `bash scripts/ci/docs_html_check.sh 19` | `docs/` changes |
+| Sample end-to-end | Deploy the framework bundle, then the affected samples, on Databricks | Runtime behaviour in `src/lakeflow_framework/` changes |
+
+A sample end-to-end run needs a Databricks workspace. Contributors without one state "sample end-to-end: not run" in the pull request, and a maintainer runs it during review. Always redeploy the framework bundle before running samples, because sample jobs load framework code from the deployed workspace path, not from the local checkout.
+
+## Docs and communication style
+
+- No em dashes and no `->` arrows in prose.
+- Do not include unnecessary PR or issue numbers in prose. Use `fixes #N` in pull request bodies to close issues.
+- Release notes use these sections: `Summary`, `What's new or fixed`, `Upgrade notes`. Upgrade notes say who is affected and who is not.
+- Reporter replies thank the author, state the root cause and the fix version, give retest steps, and say to reopen if anything still fails. They do not contain internal process details.
+- Documentation changes are reviewed like code. Keep them short and accurate.
+
+## Branches, versioning, and commits
+
+- Branch from a fresh `origin/main`. Name branches `feature/<slug>` for new features, `fix/<slug>` for bug fixes, and `chore/<slug>` for CI, tooling, and housekeeping.
+- Every release-bound pull request bumps `VERSION` manually using semver: `feature/*` bumps MINOR and resets FIX, `fix/*` bumps FIX. Until v1.0.0 nothing bumps the version automatically. See [dev-git](docs/source/contributors/dev-git.rst).
+- Use conventional commit messages, for example `fix(nodespec): qualify MV flow targetTable`.
+- When an AI tool wrote or substantially edited a commit, add the trailer `Assisted-by: <tool> (<model>)`.
+- Squash merge to `main`. Never push directly to `main`. Never rewrite history on a branch that is already pushed unless the author asks.
+
+## Agent gates and modes
+
+Agents work in a gated pipeline. Procedures are in [`.agents/skills/pr-flow/SKILL.md`](.agents/skills/pr-flow/SKILL.md).
+
+- **Gate 1 (human): issue acceptance.** The agent stops after assessing an issue and waits for an explicit acceptance.
+- **Gate 2 (human): pull request approval and merge.** The agent stops after opening the pull request. A maintainer reviews, and merges on GitHub.
+- All other stages run automatically: implementation, the critic review, the test gate, the version bump, and post-merge tagging, release, and docs verification.
+- **`supervised` mode.** If the request says `supervised`, the agent also stops for confirmation before branching, before the version bump, before release publication, and before posting any reporter comment.
+- **Never automatic, in any mode:** merging pull requests, posting comments on public issues or pull requests without explicit instruction, destructive workspace actions (`destroy`, dropping schemas outside the run's own sample schemas), and pushing to `main`.
+
+## AI assistance disclosure
+
+Every pull request states whether AI assistance was used, using the checkbox in the pull request template. Assisted commits carry the `Assisted-by` trailer. Disclosure does not lower the review bar. The human author is responsible for every change they submit.

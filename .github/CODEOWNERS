@@ -1,4 +1,17 @@
-# Require review from maintainers for CI/CD and dependency changes
-.github/workflows/    @haillew @rederik76
-.github/CODEOWNERS    @haillew @rederik76
-requirements*.txt     @haillew @rederik76
+# Maintainers review every change to these paths. Community contributors can propose
+# changes through pull requests, but these paths require maintainer approval.
+#
+# Enforcement: CODEOWNERS only blocks merges when "Require review from Code Owners"
+# is enabled on the main branch ruleset.
+
+# Agent instructions, skills, and tool wrappers
+/AGENTS.md @haillew @rederik76
+/CLAUDE.md @haillew @rederik76
+/.agents/ @haillew @rederik76
+/.cursor/ @haillew @rederik76
+/.claude/ @haillew @rederik76
+/skills/ @haillew @rederik76
+
+# CI, governance, and repository templates
+/.github/ @haillew @rederik76
+requirements*.txt @haillew @rederik76

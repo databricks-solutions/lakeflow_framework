@@ -92,6 +92,19 @@ jobs:
         run: |
           pytest tests/ -m "not integration and not spark" -q
 
+  agent-config:
+    name: Agent config consistency
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on:
+      group: databricks-solutions-protected-runner-group
+      labels: linux-ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Check agent wrappers
+        run: bash scripts/ci/check_agent_config.sh
+
   docs-spelling:
     name: Docs spelling
     needs: changes

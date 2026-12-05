@@ -1,0 +1,46 @@
+---
+name: oss-implement
+description: >-
+  Implements an accepted Lakeflow Framework issue on a new feature or fix
+  branch cut from a fresh origin/main, with a minimal change and unit tests.
+  Use after issue acceptance, or when the user asks to implement, fix, or add
+  tests for an accepted issue. Does not commit; oss-pr commits.
+---
+
+# OSS implement
+
+Implement an accepted issue. The issue must be accepted at Gate 1 before you start.
+
+## Preconditions
+
+- The issue is accepted (see `oss-issue`), and the root cause or scope is known.
+- The working tree has no unrelated changes. Check with `git status --short`. If there are unrelated changes, stop and ask.
+
+## Steps
+
+1. Fetch and branch:
+   - `git fetch origin main`
+   - Name the branch `fix/<slug>` for bugs or `feature/<slug>` for features. Use lowercase words separated by hyphens.
+   - `git switch -c <branch> origin/main`. If the branch already exists locally or on `origin`, stop and ask.
+2. Implement the minimal change. Follow [AGENTS.md](../../../AGENTS.md) for code standards, performance, and security.
+   - Match the neighbouring code. Do not refactor unrelated code.
+   - Keep changes backwards compatible unless the issue requires otherwise.
+   - Reuse existing helpers. Do not add a helper that duplicates one.
+3. Add unit tests under `tests/` that lock in the behaviour. Cover the happy path and the regression. If several issues share a cause, name them in the test docstring.
+4. Format the changed Python files with `yapf -i --style .style.yapf <files>`, if `yapf` is installed. If it is not installed, say so in the summary.
+5. Run the unit tests you added, with `pytest <paths> -q`, and fix failures before finishing.
+6. Leave the changes uncommitted for `oss-pr`. Do not commit or push in this stage.
+
+## Responding to critic findings
+
+When `oss-critic` returns blocking findings, fix each one, re-run the affected tests, and report which finding each change addresses. Do not argue with a finding without evidence. If you disagree with a blocking security finding, stop and ask the human.
+
+## Output
+
+```markdown
+## Implemented (uncommitted)
+- Branch: `<branch>` from origin/main <sha>
+- Changes: `path`: <what>
+- Tests: `<command>`: pass/fail
+- Not done: commit, push, pull request (next stages)
+```

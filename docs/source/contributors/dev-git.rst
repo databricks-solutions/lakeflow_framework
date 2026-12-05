@@ -22,6 +22,8 @@ The project uses **trunk-based development** on ``main``. There is no long-lived
      - New features or larger changes
    * - ``fix/*``
      - Bug fixes and hotfixes
+   * - ``chore/*``
+     - CI, tooling, and repository housekeeping that does not ship a release
 
 Branch naming
 =============
@@ -74,7 +76,7 @@ Until **v1.0.0**, contributors **manually** update ``VERSION`` in the same pull 
 
 .. note::
 
-   **Planned for v1.0.0:** version bumps will be automated from branch names on merge to ``main``, and manual ``VERSION`` edits in pull requests will no longer be required. Until then, every release-bound PR must update ``VERSION`` explicitly.
+   Version bumps are not automated. Merging a pull request does not change ``VERSION`` or create a tag. Every release-bound pull request must update ``VERSION`` explicitly. ``chore/*`` changes that do not ship a release leave ``VERSION`` unchanged.
 
 Hotfixes
 ========
