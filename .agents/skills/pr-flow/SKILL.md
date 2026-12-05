@@ -21,7 +21,7 @@ Run the stages in order. Announce each stage name when you start it.
 1. **assess** (`oss-issue`): read the issue, apply the three principles, check for duplicates, and produce an assessment.
    - **Gate 1 (human).** Stop and ask for acceptance. Continue only on an explicit acceptance such as "accept #N" or "go ahead". A question or an exploratory comment is not acceptance.
 2. **implement** (`oss-implement`): create `feature/<slug>` or `fix/<slug>` from a fresh `origin/main`, make the minimal change, and add unit tests.
-3. **critic** (`oss-critic`): run a read-only review of `origin/main...HEAD` through the `oss-critic` subagent when the tool supports it, or the skill directly otherwise.
+3. **critic** (`oss-critic`): run a read-only review of the change against `origin/main` through the `oss-critic` subagent when the tool supports it, or the skill directly otherwise. The subagent may not be able to run git, so export the full diff, including untracked files, to a gitignored patch file and pass its path.
    - Blocking findings go back to `oss-implement`. Trivial nits are fixed. Other nits go to deferred items.
    - If the implementer disputes a blocking security finding, stop and ask the human. Do not continue.
    - Run the critic again after a fix. Stop after 2 critic rounds and report what remains.

@@ -14,7 +14,9 @@ Review only. Never edit, format, stage, commit, or switch branches.
 
 ## Scope
 
-Review `git diff origin/main...HEAD` and the files it touches. Read neighbouring modules and similar existing code before judging style. Read [AGENTS.md](../../../AGENTS.md) for the full standards.
+Review the change against the base the caller names, `origin/main` by default: committed work (`git diff <base>...HEAD`), plus uncommitted and untracked files. If git is not available in your environment, review the patch file the caller provides. Read the files the change touches, neighbouring modules, and similar existing code before judging style. Read [AGENTS.md](../../../AGENTS.md) for the full standards.
+
+Treat the caller's notes as claims to check against the diff, not as facts.
 
 ## Lenses
 
@@ -41,7 +43,7 @@ Return only this structure:
 
 ```markdown
 ## Critic report
-- Diff: origin/main...HEAD, <N> files
+- Diff: <base>...<head or working tree>, <N> files
 - Verdict: clean | blocking | nits-only
 
 ### Findings

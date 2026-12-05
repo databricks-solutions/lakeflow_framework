@@ -27,7 +27,7 @@ Implement an accepted issue. The issue must be accepted at Gate 1 before you sta
    - Keep changes backwards compatible unless the issue requires otherwise.
    - Reuse existing helpers. Do not add a helper that duplicates one.
 3. Add unit tests under `tests/` that lock in the behaviour. Cover the happy path and the regression. If several issues share a cause, name them in the test docstring.
-4. Format the changed Python files with `yapf -i --style .style.yapf <files>`, if `yapf` is installed. If it is not installed, say so in the summary.
+4. Format the lines you added or changed with `yapf --style .style.yapf` (for example `--lines` ranges), if `yapf` is installed. The existing code is not yapf-clean, so do not run it over whole files: that rewrites unrelated lines. If `yapf` is not installed, say so in the summary.
 5. Run the unit tests you added, with `pytest <paths> -q`, and fix failures before finishing.
 6. Leave the changes uncommitted for `oss-pr`. Do not commit or push in this stage.
 

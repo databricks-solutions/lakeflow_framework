@@ -23,7 +23,7 @@ An issue is accepted when all of these hold:
 
 ## Code standards
 
-- Format Python with `yapf` using `.style.yapf`.
+- Format Python with `yapf` using `.style.yapf`. Format only the lines you add or change, because the existing code is not yapf-clean.
 - Match the patterns of neighbouring code: module layout, naming, error handling, logging, config and schema conventions, and docstring style. Existing repo patterns win over generic best practice.
 - Do not duplicate an existing helper or utility. Reuse it.
 - Changes are backwards compatible and additive unless the issue explicitly requires a breaking change, which needs maintainer coordination.
@@ -75,7 +75,7 @@ A sample end-to-end run needs a Databricks workspace. Contributors without one s
 
 ## Branches, versioning, and commits
 
-- Branch from a fresh `origin/main`. Name branches `feature/<slug>` for new features, `fix/<slug>` for bug fixes, and `chore/<slug>` for CI, tooling, and housekeeping.
+- Branch from a fresh `origin/main`. Name branches `feature/<slug>` for new features, `fix/<slug>` for bug fixes, and `chore/<slug>` for CI, tooling, and housekeeping that nothing outside the repository consumes. A change to something consumed outside the repository (the framework package, the composite actions, or the scripts they run) is release-bound, so use `feature/` or `fix/` and bump `VERSION`.
 - Every release-bound pull request bumps `VERSION` manually using semver: `feature/*` bumps MINOR and resets FIX, `fix/*` bumps FIX. Until v1.0.0 nothing bumps the version automatically. See [dev-git](docs/source/contributors/dev-git.rst).
 - Use conventional commit messages, for example `fix(nodespec): qualify MV flow targetTable`.
 - When an AI tool wrote or substantially edited a commit, add the trailer `Assisted-by: <tool> (<model>)`.

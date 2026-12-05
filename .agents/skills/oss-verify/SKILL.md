@@ -13,7 +13,7 @@ An automatic gate. Do not ask the human for input. It blocks pull request creati
 
 ## Select tiers from the diff
 
-Use `git diff --name-only origin/main...HEAD` to decide. Follow the table in [AGENTS.md](../../../AGENTS.md).
+Use `git diff --name-only origin/main` and `git status --short` (for untracked files) to decide. Follow the table in [AGENTS.md](../../../AGENTS.md).
 
 | Diff touches | Run |
 |--------------|-----|
@@ -23,6 +23,12 @@ Use `git diff --name-only origin/main...HEAD` to decide. Follow the table in [AG
 | Runtime behaviour in `src/lakeflow_framework/` | Sample end-to-end, only if `.cursor/local/factory.md` exists. Otherwise record "sample end-to-end: not run" |
 
 Install dependencies from the lockfiles in `requirements-dev.lock` (and `requirements-docs.lock` for docs) when the environment is not ready. If installation is not possible, report the tier as "not run" with the reason. Do not mark it passed.
+
+Environment notes:
+
+- `yapf`, `ruff`, and `bandit` are not in the dev requirements. If they are not installed, report them as "not run".
+- Sandboxed agent shells can crash when importing numpy or pyspark (exit 139). Re-run the tier outside the sandbox before reporting a failure.
+- For docs, install `requirements-docs.txt` into a throwaway virtual environment in a gitignored path. Compare the HTML warning count from a clean build (`rm -rf docs/build`), because an incremental build reports only the files that changed. The base sits at the limit of 19, so any new warning fails.
 
 ## Sample end-to-end
 
