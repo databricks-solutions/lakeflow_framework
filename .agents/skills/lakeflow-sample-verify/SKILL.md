@@ -80,6 +80,16 @@ This deploys both sample bundles, runs the feature job, and runs the selected `p
 
 For a refresh of an existing environment (step 1 of the ladder), run the jobs with a full refresh, for example `databricks bundle run feature_samples_run_job -t dev --profile <profile> --full-refresh-all`. Check that the flag applies to the job before you rely on it, and record the result in the evidence.
 
+## Baseline verification on `origin/main`
+
+When a sample run fails and root-cause inspection of the pipeline event logs suggests a pre-existing defect on `main` rather than the branch diff, prove it empirically before reporting it as unrelated:
+
+1. Create or reuse a clean detached worktree at `origin/main` outside the main checkout.
+2. Redeploy the framework bundle from that `origin/main` worktree (`databricks bundle deploy -t dev --profile <profile>`).
+3. Deploy the samples and run the same sequence up through the failing job (for example `--runs 4` when Pattern Run 3 failed) so incremental state matches.
+4. Inspect the pipeline event logs on the baseline run and compare the exception or failure mode against the branch run.
+5. Record the baseline run IDs and outcome in the stop output. If the branch later needs another sample run, redeploy the framework bundle from the branch worktree first.
+
 ## Narrow proof (standalone / debugging only)
 
 Use during local development or debugging to iterate quickly on a single template or pipeline. Inside `oss-sdlc`, a narrow proof does not replace the standard (`--runs 1`) or risky (`--runs 4`) end-to-end run above.
@@ -134,6 +144,7 @@ The `deploy_*` scripts set `BUNDLE_VAR_*` values for deployment. A new shell nee
 - Feature job: <url> SUCCESS/FAIL
 - Pattern samples deploy: OK/FAIL
 - Pattern runs: 1..N SUCCESS/FAIL with URLs
+- Baseline on `origin/main` (if run): N/A | reproduced (<run IDs>, <root cause>) | passed on `origin/main` (branch regression)
 - Stale-state step: 1 refresh | 2 destroy and redeploy | 3 drop schemas (<reason>)
 - Uncommitted: <paths>
 ```

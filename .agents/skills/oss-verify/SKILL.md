@@ -39,9 +39,14 @@ Scope selection (when runtime behaviour in `src/lakeflow_framework/` changed):
 - **Standard (`--runs 1`, default):** run `feature_samples` (`feature_samples_run_job`) and Day 1 of `pattern_samples` (`pattern_samples_run_1_job`) via `./samples/deploy_and_test.sh ... --runs 1`.
 - **Risky (`--runs 4`):** escalate to all four `pattern_samples` runs (`pattern_samples_run_1_job` through `run_4_job`, covering multi-day incremental loads, deletes, snapshot updates, and Day 4 re-activation) when the diff or accepted issue touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), core orchestration or the spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`), or when the human flagged the issue as risky at Gate 1. Check both the assessment and the actual `git diff` so scope expansion during implementation cannot miss `--runs 4`.
 
-## Fix loop
+## Fix loop and baseline check on `origin/main`
 
-On failure, hand the failing output to `oss-implement`, re-run the failed tier, and repeat. Allow at most 2 fix rounds. After that, stop and report the failures. Do not open a pull request.
+On failure, check first whether the failure is in paths touched by the diff:
+
+- **Diff-caused:** hand the failing output to `oss-implement`, run `oss-critic` on the fix, re-run the failed tier, and repeat. Allow at most 2 fix rounds. After that, stop and report the failures. Do not open a pull request.
+- **Suspected pre-existing on `main`:** never declare a test or sample failure "unrelated" by inspection alone. Reproduce the exact failing command or sample run sequence on a clean `origin/main` worktree first (redeploying the framework bundle from `origin/main` before a sample baseline, and redeploying the branch framework bundle again afterwards if the branch needs another run).
+  - If `origin/main` **passes**, the branch introduced or exposed the failure: treat it as diff-caused above.
+  - If `origin/main` **fails with the same root cause** (or exhibits the same intermittent defect with log evidence), stop and report both run IDs and root-cause evidence to the human, and ask whether to proceed with the pre-existing failure noted in the evidence block and draft a separate issue. Never silently waive a failing tier.
 
 ## Output: evidence block
 
