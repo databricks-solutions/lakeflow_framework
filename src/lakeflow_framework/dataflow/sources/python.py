@@ -54,15 +54,15 @@ class SourcePython(OperationalMetadataMixin):
         pipeline_details = self.pipeline_details
         operational_metadata_schema = self.operational_metadata_schema
 
-        logger.debug(f"Function Path: {self.functionPath}")
-        logger.debug(f"Python Module: {self.pythonModule}")
-        logger.debug(f"Tokens: {self.tokens}")
-        logger.debug(f"Read Config: {read_config}")
+        logger.debug("Function Path: %s", self.functionPath)
+        logger.debug("Python Module: %s", self.pythonModule)
+        logger.debug("Tokens: %s", self.tokens)
+        logger.debug("Read Config: %s", read_config)
 
         # Load the Python function from one of the available sources
         if self.pythonModule:
             # Load from extension module (e.g., 'transforms.get_customer_data')
-            logger.debug(f"Loading Python function from module: {self.pythonModule}")
+            logger.debug("Loading Python function from module: %s", self.pythonModule)
             function = utility.load_python_function_from_module(
                 self.pythonModule,
                 ["spark", "tokens"]

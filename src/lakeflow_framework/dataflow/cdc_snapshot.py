@@ -246,7 +246,7 @@ class CDCSnapshotFlow:
             source_view_name: Name of the source view
             flow_name: Optional name for the flow
         """
-        self.logger.debug(f"CDC From Snapshot: {self.source}")
+        self.logger.debug("CDC From Snapshot: %s", self.source)
 
         try:
             if self.snapshotType == CDCSnapshotTypes.PERIODIC:
@@ -256,7 +256,7 @@ class CDCSnapshotFlow:
             else:
                 raise ValueError(f"Unsupported snapshot type: {self.snapshotType}")
         except Exception as e:
-            self.logger.error(f"Failed to create CDC snapshot flow: {e}")
+            self.logger.error("Failed to create CDC snapshot flow: %s", e)
             raise
 
     def _apply_periodic_changes(self, target_table: str, source_view_name: str) -> None:
@@ -296,17 +296,19 @@ class CDCSnapshotFlow:
                 self.logger.debug("CDC Snapshot: Retrieving next version was None")
                 return None
 
-            self.logger.info(f"CDC Snapshot: Reading file version: {version_info.formatted_value}")
+            self.logger.info("CDC Snapshot: Reading file version: %s", version_info.formatted_value)
             df = self._read_snapshot_dataframe(version_info, dataflow_config, target_config_flags)
             if df is None or df.isEmpty():
                 self.logger.debug("CDC Snapshot: Retrieving snapshot dataframe was None or empty")
                 return None
 
-            self.logger.info(f"CDC Snapshot: Returning dataframe with version: {version_info.formatted_value}. Raw version: {version_info.raw_value}.")
+            self.logger.info(
+                "CDC Snapshot: Returning dataframe with version: %s. Raw version: %s.", version_info.formatted_value,
+                version_info.raw_value)
             return (df, version_info.raw_value)
 
         except Exception as e:
-            self.logger.error(f"CDC Snapshot: Error processing snapshots: {e}", exc_info=True)
+            self.logger.error("CDC Snapshot: Error processing snapshots: %s", e, exc_info=True)
             raise
 
 
@@ -343,8 +345,9 @@ class CDCSnapshotFlow:
             return all_files
         except Exception as e:
             self.logger.warning(
-                f"CDC Snapshot: dbutils.fs.ls() failed at '{path}'. "
-                f"Falling back to Spark binaryFile for file discovery."
+                "CDC Snapshot: dbutils.fs.ls() failed at '%s'. "
+                "Falling back to Spark binaryFile for file discovery.",
+                path
             )
 
         # Fallback: Spark binaryFile read is SEG-compatible and needs no dbutils.
@@ -399,7 +402,7 @@ class CDCSnapshotFlow:
                 files.append(fi)
 
         self.logger.debug(
-            f"CDC Snapshot: Spark binaryFile fallback listed {len(files)} file(s) under '{path}'"
+            "CDC Snapshot: Spark binaryFile fallback listed %s file(s) under '%s'", len(files), path
         )
 
         return files
@@ -460,26 +463,28 @@ class CDCSnapshotFlow:
         # Anchor pattern so we only match full path (e.g. exclude customer.parquet/_SUCCESS)
         file_pattern_regex = '/'.join(pattern.split('/')[dynamic_idx:]) + r'/?$'
 
-        self.logger.debug(f"CDC Snapshot: Listing files in {parent_dir} with pattern {file_pattern_regex}")
+        self.logger.debug("CDC Snapshot: Listing files in %s with pattern %s", parent_dir, file_pattern_regex)
 
         # List files using the configured recursive file lookup option
         recursive_file_lookup = self.source.recursiveFileLookup
-        self.logger.debug(f"CDC Snapshot: Using recursive file lookup: {recursive_file_lookup}")
+        self.logger.debug("CDC Snapshot: Using recursive file lookup: %s", recursive_file_lookup)
         files_list = self._list_files(parent_dir, recursive=recursive_file_lookup)
         files_with_path_info = [FilePathInfo(full_path=f.path, filename_with_version_path='/'.join(f.path.split('/')[dynamic_idx:])) for f in files_list]
 
-        self.logger.debug(f"CDC Snapshot: Found {len(files_with_path_info)} files")
+        self.logger.debug("CDC Snapshot: Found %s files", len(files_with_path_info))
 
         # Extract version from filename and filter by latest_snapshot_version if provided
         available_versions = []
         for file in files_with_path_info:
-            self.logger.debug(f"CDC Snapshot: Processing file: {file.filename_with_version_path}")
+            self.logger.debug("CDC Snapshot: Processing file: %s", file.filename_with_version_path)
             try:
                 version_info = self._extract_version_from_filename(file.filename_with_version_path, file_pattern_regex)
                 if version_info is None:
                     continue
 
-                self.logger.debug(f"CDC Snapshot: Extracted version from filename: {version_info.formatted_value}. Raw version: {version_info.raw_value}")
+                self.logger.debug(
+                    "CDC Snapshot: Extracted version from filename: %s. Raw version: %s", version_info.formatted_value,
+                    version_info.raw_value)
 
                 if latest_snapshot_version is None and self.source.startingVersion is not None and version_info.raw_value < self.source.startingVersion:
                     continue
@@ -491,10 +496,10 @@ class CDCSnapshotFlow:
                 if any(v.raw_value == version_info.raw_value for v in available_versions):
                     continue
                 available_versions.append(version_info)
-                self.logger.debug(f"CDC Snapshot: Added version {version_info.formatted_value} to available versions")
+                self.logger.debug("CDC Snapshot: Added version %s to available versions", version_info.formatted_value)
 
             except ValueError as e:
-                self.logger.warning(f"CDC Snapshot: Skipping file '{file.filename_with_version_path}' - {e}")
+                self.logger.warning("CDC Snapshot: Skipping file '%s' - %s", file.filename_with_version_path, e)
                 continue
 
         return available_versions
@@ -504,11 +509,11 @@ class CDCSnapshotFlow:
         spark = pipeline_config.get_spark()
         table_name = self.source.table
 
-        self.logger.info(f"CDC Snapshot: Getting versions from table: {table_name}")
+        self.logger.info("CDC Snapshot: Getting versions from table: %s", table_name)
         try:
             df = spark.table(table_name)
         except Exception as e:
-            self.logger.error(f"CDC Snapshot: Error getting versions from table: {e}")
+            self.logger.error("CDC Snapshot: Error getting versions from table: %s", e)
             raise
 
         # Get the version column
@@ -539,11 +544,15 @@ class CDCSnapshotFlow:
                 continue
 
             if self.source.startingVersion is not None and version < self.source.startingVersion:
-                self.logger.debug(f"CDC Snapshot: Skipping version {version} because it is less than the starting version {self.source.startingVersion}")
+                self.logger.debug(
+                    "CDC Snapshot: Skipping version %s because it is less than the starting version %s", version,
+                    self.source.startingVersion)
                 continue
 
             if latest_snapshot_version is not None and version <= latest_snapshot_version:
-                self.logger.debug(f"CDC Snapshot: Skipping version {version} because it is less than or equal to the latest snapshot version {latest_snapshot_version}")
+                self.logger.debug(
+                    "CDC Snapshot: Skipping version %s because it is less than or equal to the latest snapshot version %s",
+                    version, latest_snapshot_version)
                 continue
 
             version_info = VersionInfo(
@@ -554,7 +563,7 @@ class CDCSnapshotFlow:
 
             available_versions.append(version_info)
 
-        self.logger.debug(f"CDC Snapshot: Found {len(available_versions)} available versions")
+        self.logger.debug("CDC Snapshot: Found %s available versions", len(available_versions))
 
         return available_versions
 
@@ -568,17 +577,17 @@ class CDCSnapshotFlow:
         match = re.match(regex_pattern, filename)
 
         if not match:
-            self.logger.debug(f"CDC Snapshot: No match for filename: {filename}")
-            self.logger.debug(f"CDC Snapshot: Regex pattern: {regex_pattern}")
+            self.logger.debug("CDC Snapshot: No match for filename: %s", filename)
+            self.logger.debug("CDC Snapshot: Regex pattern: %s", regex_pattern)
             return None
 
         version_str = self._get_version_string_from_match(match)
 
         if not version_str:
-            self.logger.debug(f"CDC Snapshot: No version_* groups in pattern for filename: {filename}")
+            self.logger.debug("CDC Snapshot: No version_* groups in pattern for filename: %s", filename)
             return None
 
-        self.logger.debug(f"CDC Snapshot: Version string match found: {version_str}")
+        self.logger.debug("CDC Snapshot: Version string match found: %s", version_str)
 
         try:
             if self.source.versionType == CDCSnapshotVersionTypes.TIMESTAMP:
@@ -594,7 +603,7 @@ class CDCSnapshotFlow:
                     if self.source.versionType == CDCSnapshotVersionTypes.TIMESTAMP and self.source.microSecondMaskLength else None
             )
         except (ValueError, TypeError) as e:
-            self.logger.error(f"CDC Snapshot: Failed to parse version '{version_str}': {e}")
+            self.logger.error("CDC Snapshot: Failed to parse version '%s': %s", version_str, e)
             raise
 
     def _get_next_version(self, latest_snapshot_version: Optional[Union[int, datetime]]) -> Optional[VersionInfo]:
@@ -604,7 +613,7 @@ class CDCSnapshotFlow:
             if not self.sorted_versions:
                 return None
             version_info = self.sorted_versions[0]
-            self.logger.debug(f"CDC Snapshot: Using initial version: {version_info.formatted_value}")
+            self.logger.debug("CDC Snapshot: Using initial version: %s", version_info.formatted_value)
             return version_info
 
         # If a previous version exists,
@@ -612,7 +621,7 @@ class CDCSnapshotFlow:
         index = bisect.bisect_right(self.version_values, latest_snapshot_version)
         if index < len(self.sorted_versions):
             version_info = self.sorted_versions[index]
-            self.logger.debug(f"CDC Snapshot: Using next version: {version_info.formatted_value}")
+            self.logger.debug("CDC Snapshot: Using next version: %s", version_info.formatted_value)
             return version_info
         else:
             self.logger.debug("CDC Snapshot: No more versions available")
@@ -654,15 +663,15 @@ class CDCSnapshotFlow:
                 files_to_read.append(full_path)
 
             if not files_to_read:
-                self.logger.warning(f"CDC Snapshot: No files found for version {target_version}")
+                self.logger.warning("CDC Snapshot: No files found for version %s", target_version)
                 return None
 
-            self.logger.info(f"CDC Snapshot: Reading {len(files_to_read)} file(s) for version {target_version}")
+            self.logger.info("CDC Snapshot: Reading %s file(s) for version %s", len(files_to_read), target_version)
             schema_path = self.source.schemaPath
             select_exp = self.source.selectExp
             df = None
             for file_path in sorted(files_to_read):
-                self.logger.debug(f"CDC Snapshot: Reading file: {file_path}")
+                self.logger.debug("CDC Snapshot: Reading file: %s", file_path)
                 file_df = SourceBatchFiles(
                     path=file_path,
                     format=self.source.format,
@@ -697,7 +706,7 @@ class CDCSnapshotFlow:
             where_clause = [
                 f"{self.source.versionColumn} = {version_info.sql_formatted_value}"]
 
-            self.logger.info(f"CDC Snapshot: Reading table: {database}.{table} with where clause: {where_clause}")
+            self.logger.info("CDC Snapshot: Reading table: %s.%s with where clause: %s", database, table, where_clause)
             df = SourceDelta(
                 database=database,
                 table=table,

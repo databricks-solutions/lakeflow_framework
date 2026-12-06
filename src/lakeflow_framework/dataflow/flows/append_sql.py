@@ -56,7 +56,7 @@ class FlowAppendSql(BaseFlow, SqlMixin):
             uc_enabled=dataflow_config.uc_enabled
         )
 
-        self.logger.debug(f"Append SQL Flow: {self.flowName}. SQL Statement: {source_sql.rawSql}")
+        self.logger.debug("Append SQL Flow: %s. SQL Statement: %s", self.flowName, source_sql.rawSql)
 
         @dp.append_flow(name=self.flowName, target=self.targetTable, once=self.once)
         def flow_transform():

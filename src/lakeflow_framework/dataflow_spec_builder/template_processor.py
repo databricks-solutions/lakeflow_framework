@@ -144,7 +144,7 @@ class TemplateProcessor:
         )
         
         self.logger.info(
-            f"Successfully generated {len(processed_specs)} specs from template '{template_name}'"
+            "Successfully generated %s specs from template '%s'", len(processed_specs), template_name
         )
         
         return processed_specs
@@ -250,7 +250,7 @@ class TemplateProcessor:
             tags[self.SpecKeys.TAG_TEMPLATE_NAME] = template_name
             generated_spec[self.SpecKeys.TAGS] = tags
 
-            self.logger.debug(f"Generated spec from template: '{spec_key}'")
+            self.logger.debug("Generated spec from template: '%s'", spec_key)
             return spec_key, generated_spec
         except Exception as e:
             error_msg = f"Failed to generate spec from template '{spec_key}': {str(e)}"
@@ -260,7 +260,7 @@ class TemplateProcessor:
     def _get_template_definition(self, template_name: str, spec_file_format: str) -> Dict:
         """Load a template file from the file system with caching."""
         if template_name in self._template_cache:
-            self.logger.debug(f"Using cached template definition: {template_name}")
+            self.logger.debug("Using cached template definition: %s", template_name)
             return self._template_cache[template_name]
         
         base_path = os.path.join(
@@ -281,7 +281,7 @@ class TemplateProcessor:
             self.logger.error(error_msg)
             raise ValueError(error_msg)
         
-        self.logger.info(f"Loaded template definition '{template_name}' from: {template_path}")
+        self.logger.info("Loaded template definition '%s' from: %s", template_name, template_path)
         self._template_cache[template_name] = template_definition
         
         return template_definition
@@ -307,7 +307,7 @@ class TemplateProcessor:
         """Clear the template cache. Used for testing or when templates need to be reloaded from disk after being modified."""
         cache_size = len(self._template_cache)
         self._template_cache.clear()
-        self.logger.info(f"Cleared template cache ({cache_size} templates)")
+        self.logger.info("Cleared template cache (%s templates)", cache_size)
     
     def get_cache_info(self) -> Dict[str, int]:
         """Get information about the template cache. Used for testing or when templates need to be reloaded from disk after being modified."""
@@ -347,11 +347,11 @@ class TemplateProcessor:
         unused_params = set(param_definitions.keys()) - unique_placeholders
         if unused_params:
             self.logger.warning(
-                f"Template '{template_name}' has unused parameter definitions: {sorted(unused_params)}"
+                "Template '%s' has unused parameter definitions: %s", template_name, sorted(unused_params)
             )
         
         self.logger.debug(
-            f"Template '{template_name}' parameter definitions: {json.dumps(param_definitions, indent=4)}"
+            "Template '%s' parameter definitions: %s", template_name, json.dumps(param_definitions, indent=4)
         )
         
         return param_definitions
@@ -389,7 +389,7 @@ class TemplateProcessor:
                     try:
                         processed_params[param_name] = default_value
                         self.logger.debug(
-                            f"Applied default value for parameter '{param_name}': {default_value}"
+                            "Applied default value for parameter '%s': %s", param_name, default_value
                         )
                     except ValueError as e:
                         error_msg = f"Error applying default value for parameter '{param_name}' in spec '{spec_key}': {str(e)}"

@@ -28,7 +28,7 @@ class MaterializedViewSpecTransformer(BaseSpecTransformer):
                 mv_specs.append(flow_spec)
                 
             except Exception as e:
-                self.logger.error(f"Error transforming materialized view '{mv_name}': {str(e)}")
+                self.logger.error("Error transforming materialized view '%s': %s", mv_name, str(e))
                 raise
 
         return mv_specs

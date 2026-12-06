@@ -118,12 +118,7 @@ class CompositeLogger:
 
     def _call_primary(self, method_name: str, message: str, args: tuple, kwargs: Dict[str, Any]) -> None:
         method = getattr(self._primary, method_name)
-        if kwargs:
-            method(message, **kwargs)
-        elif args:
-            method(message, *args)
-        else:
-            method(message)
+        method(message, *args, **kwargs)
 
     def _call_mirror(self, method_name: str, message: str, args: tuple, kwargs: Dict[str, Any]) -> None:
         method = getattr(self._mirror, method_name)

@@ -83,11 +83,12 @@ class TableMigrationManager:
         ) if self.dataflow_spec.tableMigrationDetails else None
         
         self.table_migration_enabled = (
-            self.table_migration_details.enabled 
+            self.table_migration_details.enabled
             if self.table_migration_details else False
         )
-        
-        self.logger.info(f"Table Migration enabled for table: {self.target_table_name} - {self.table_migration_enabled}")
+
+        self.logger.info(
+            "Table Migration enabled for table: %s - %s", self.target_table_name, self.table_migration_enabled)
 
         # Initialize auto starting versions enabled
         self.auto_starting_versions_enabled = (
@@ -115,7 +116,7 @@ class TableMigrationManager:
         """Set up checkpoint state based on the migration details."""
         if not self.table_migration_enabled or not self.auto_starting_versions_enabled:
             self.logger.info(
-                "Table migration disabled, skipping state initialization" if not self.table_migration_enabled 
+                "Table migration disabled, skipping state initialization" if not self.table_migration_enabled
                 else "Table migration enabled, but auto starting version management is disabled. Skipping state initialization"
             )
             return
@@ -125,10 +126,13 @@ class TableMigrationManager:
         self.checkpoint_state_tracking_path = f"{self.checkpoint_state_volume_root_path}/tracking"
 
         self.logger.info(
-            f"Table Migration - Paths:\n"
-            f"  - root: {self.checkpoint_state_volume_root_path}\n"
-            f"  - initial versions: {self.checkpoint_state_initial_versions_path}\n"
-            f"  - tracking: {self.checkpoint_state_tracking_path}"
+            "Table Migration - Paths:\n"
+            "  - root: %s\n"
+            "  - initial versions: %s\n"
+            "  - tracking: %s",
+            self.checkpoint_state_volume_root_path,
+            self.checkpoint_state_initial_versions_path,
+            self.checkpoint_state_tracking_path
         )
 
         self.checkpoint_state_initial_versions_schema = T.StructType([
@@ -151,8 +155,10 @@ class TableMigrationManager:
         self._track_checkpoint_state()
         self._set_view_starting_versions()
 
-        self.logger.debug(f"Table Migration - table: {self.target_table_name}, final dataflow spec: {json.dumps(self.dataflow_spec.__dict__, indent=4)}")
-            
+        self.logger.debug(
+            "Table Migration - table: %s, final dataflow spec: %s", self.target_table_name,
+            json.dumps(self.dataflow_spec.__dict__, indent=4))
+
     def create_flow(self):
         """Set up table migration flow based on the migration details."""
         if self.table_migration_enabled:
@@ -168,33 +174,37 @@ class TableMigrationManager:
 
     def _track_checkpoint_state(self):
         """Track the table migration checkpoint state."""
-        self.logger.info(f"Table Migration - table: {self.target_table_name}, tracking delta table state")
+        self.logger.info("Table Migration - table: %s, tracking delta table state", self.target_table_name)
 
         if self.delta_source_views:
-            self.logger.debug(f"Table Migration - table: {self.target_table_name},"
-                f" delta views: {list(self.delta_source_views.keys())}"
+            self.logger.debug("Table Migration - table: %s,"
+                " delta views: %s",
+                self.target_table_name, list(self.delta_source_views.keys())
             )
 
             # check if checkpoint state store exists
             initial_versions_store_exists = self._state_store_exists(self.checkpoint_state_initial_versions_path)
             tracking_store_exists = self._state_store_exists(self.checkpoint_state_tracking_path)
             
-            self.logger.debug(f"Table Migration - table: {self.target_table_name},"
-                f" initial versions store exists - {initial_versions_store_exists}\n"
-                f" tracking store exists - {tracking_store_exists}"
+            self.logger.debug("Table Migration - table: %s,"
+                " initial versions store exists - %s\n"
+                " tracking store exists - %s",
+                self.target_table_name, initial_versions_store_exists, tracking_store_exists
             )
 
             # get initial source table versions
             initial_versions_df = None
             if not initial_versions_store_exists:
-                self.logger.debug(f"Table Migration - table: {self.target_table_name},"
-                    f" initial versions store does not exist, getting initial source table versions"
+                self.logger.debug("Table Migration - table: %s,"
+                    " initial versions store does not exist, getting initial source table versions",
+                    self.target_table_name
                 )
                 initial_versions_df = self._get_source_table_versions()
                 self._write_state_store(initial_versions_df, self.checkpoint_state_initial_versions_path)
             else:
-                self.logger.debug(f"Table Migration - table: {self.target_table_name},"
-                    f" initial versions store exists, reading initial source table versions"
+                self.logger.debug("Table Migration - table: %s,"
+                    " initial versions store exists, reading initial source table versions",
+                    self.target_table_name
                 )
                 initial_versions_df = self._read_state_store(
                     path=self.checkpoint_state_initial_versions_path,
@@ -226,14 +236,17 @@ class TableMigrationManager:
     def _get_source_table_versions(self) -> DataFrame:
         """Get the initial source table versions."""
         self.logger.debug(
-            f"Table Migration - table: {self.target_table_name},"
-            f" getting initial source table versions for - {list(self.delta_source_views.keys())}"
+            "Table Migration - table: %s,"
+            " getting initial source table versions for - %s",
+            self.target_table_name, list(self.delta_source_views.keys())
         )
         delta_views = {
             view_name: f"{view.get_source_details().database}.{view.get_source_details().table}"
             for view_name, view in self.delta_source_views.items()
         }
-        self.logger.debug(f"Table Migration - table: {self.target_table_name}, delta views dict: {json.dumps(delta_views, indent=4)}")
+        self.logger.debug(
+            "Table Migration - table: %s, delta views dict: %s", self.target_table_name,
+            json.dumps(delta_views, indent=4))
         initial_versions_df = utility.get_table_versions(self.spark, delta_views)
         initial_versions_df = (initial_versions_df
             .withColumn("pipelineId", F.lit(self.pipeline_details.pipeline_id))
@@ -246,7 +259,7 @@ class TableMigrationManager:
     def get_migration_state(self, initial_versions_df: DataFrame, checkpoint_state_store_exists: bool,) -> DataFrame:
         """Get the migration state."""
         self.logger.debug(
-            f"Table Migration - table: {self.target_table_name} getting migration state."
+            "Table Migration - table: %s getting migration state.", self.target_table_name
         )
 
         if initial_versions_df.count() < 1:
@@ -254,11 +267,15 @@ class TableMigrationManager:
             self.logger.error(msg)
             raise RuntimeError(msg)
 
-        self.logger.debug("Table Migration - table: %s, initial versions df:\n%s", self.target_table_name, initial_versions_df.show(truncate=False))
+        self.logger.debug(
+            "Table Migration - table: %s, initial versions df:\n%s", self.target_table_name,
+            initial_versions_df.show(truncate=False))
 
         checkpoint_state_df = None
         if checkpoint_state_store_exists:
-            self.logger.debug(f"Table Migration - table: {self.target_table_name}, checkpoint state store exists, reading checkpoint state")
+            self.logger.debug(
+                "Table Migration - table: %s, checkpoint state store exists, reading checkpoint state",
+                self.target_table_name)
             checkpoint_state_df = self._read_state_store(
                 path=self.checkpoint_state_tracking_path,
                 schema=self.checkpoint_state_tracking_schema
@@ -280,8 +297,9 @@ class TableMigrationManager:
             checkpoint_state_df.show()
         else:
             self.logger.debug(
-                f"Table Migration - table: {self.target_table_name},"
-                f" checkpoint state store does not exist, creating initial checkpoint state"
+                "Table Migration - table: %s,"
+                " checkpoint state store does not exist, creating initial checkpoint state",
+                self.target_table_name
             )
             checkpoint_state_df = initial_versions_df.selectExpr(
                 "pipelineId",
@@ -297,7 +315,9 @@ class TableMigrationManager:
         delta_views = {row.viewName: row.tableName for row in checkpoint_state_df.where("ready = false").collect()}
         if delta_views:
             # get current table versions from source delta tables
-            self.logger.debug(f"Table Migration - table: {self.target_table_name}, delta views dict: {json.dumps(delta_views, indent=4)}")
+            self.logger.debug(
+                "Table Migration - table: %s, delta views dict: %s", self.target_table_name,
+                json.dumps(delta_views, indent=4))
             current_table_versions_df = utility.get_table_versions(self.spark, delta_views)
             
             # join checkpoint state df with current table versions df
@@ -315,7 +335,9 @@ class TableMigrationManager:
                 )
             )
 
-        self.logger.debug("Table Migration - table: %s, checkpoint state df:\n%s", self.target_table_name, checkpoint_state_df.show(truncate=False))
+        self.logger.debug(
+            "Table Migration - table: %s, checkpoint state df:\n%s", self.target_table_name,
+            checkpoint_state_df.show(truncate=False))
 
         return checkpoint_state_df
 
@@ -337,7 +359,7 @@ class TableMigrationManager:
         """Read the checkpoint state df from the checkpoint state table."""
         pipeline_id = self.pipeline_details.pipeline_id
         target_table = self.target_table_name
-        self.logger.debug(f"Table Migration - table: {self.target_table_name}, reading state from - {path}")
+        self.logger.debug("Table Migration - table: %s, reading state from - %s", self.target_table_name, path)
         
         reader = self.spark.read.format("csv").option("header", "true")
         reader = reader.schema(schema) if schema else reader
@@ -349,7 +371,7 @@ class TableMigrationManager:
             df = self._read_state_store(path)
             return df.count() > 0
         except (Exception):
-            self.logger.debug(f"Table Migration - table: {self.target_table_name}, path does not exist yet - {path}")
+            self.logger.debug("Table Migration - table: %s, path does not exist yet - %s", self.target_table_name, path)
             return False
 
     def _set_view_starting_versions(self):
@@ -363,8 +385,9 @@ class TableMigrationManager:
                 for view_name, view in flow.get("views", {}).items():
                     checkpoint_state = self.table_checkpoint_versions.get(view_name, None)
                     self.logger.debug(
-                        f"Table Migration - table: {self.target_table_name}, view: {view_name}, "
-                        f"checkpoint state to be applied: {json.dumps(checkpoint_state, indent=4)}"
+                        "Table Migration - table: %s, view: %s, "
+                        "checkpoint state to be applied: %s",
+                        self.target_table_name, view_name, json.dumps(checkpoint_state, indent=4)
                     )
                     if checkpoint_state:
                         source_details = view.get("sourceDetails")
@@ -373,11 +396,17 @@ class TableMigrationManager:
                             if "readerOptions" in source_details:
                                 option = {"startingVersion": version}
                                 source_details["readerOptions"].update(option)
-                                self.logger.debug(f"Table Migration - table: {self.target_table_name}, view: {view_name}, reader options updated - {option}")
+                                self.logger.debug(
+                                    "Table Migration - table: %s, view: %s, reader options updated - %s",
+                                    self.target_table_name, view_name, option)
                             else:
                                 option = {"startingVersion": version}
                                 source_details["readerOptions"] = option
-                                self.logger.debug(f"Table Migration - table: {self.target_table_name}, view: {view_name}, reader options set - {option}")
+                                self.logger.debug(
+                                    "Table Migration - table: %s, view: %s, reader options set - %s",
+                                    self.target_table_name, view_name, option)
                         else:
                             source_details["whereClause"] = ["1=0"]
-                            self.logger.debug(f"Table Migration - table: {self.target_table_name}, view: {view_name}, where clause set to 1=0")
+                            self.logger.debug(
+                                "Table Migration - table: %s, view: %s, where clause set to 1=0",
+                                self.target_table_name, view_name)
