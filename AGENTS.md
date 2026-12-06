@@ -92,6 +92,7 @@ Agents work in a gated pipeline. Procedures are in [`.agents/skills/oss-sdlc/SKI
 - All other stages run automatically: implementation, the critic review, the test gate, the version bump, and post-merge tagging, release, and docs verification.
 - **`supervised` mode.** If the request says `supervised`, the agent also stops for confirmation before branching, before the version bump, before release publication, and before posting any reporter comment.
 - **Credit.** The issue acceptor is the contributor for an accepted issue. The pull request is opened from the acceptor's account. The maintainer who approves is listed as reviewer. Release notes credit both.
+- **Assignment and linking.** The acceptor is assigned to each accepted issue when work starts, and to the pull request when it is opened. The pull request body links every accepted issue with `fixes #N`. An issue already assigned to someone else counts as work in flight.
 - **Never automatic, in any mode:** merging pull requests, posting comments on public issues or pull requests without explicit instruction, destructive workspace actions (`destroy`, dropping schemas outside the run's own sample schemas), and pushing to `main`.
 
 ## Local settings

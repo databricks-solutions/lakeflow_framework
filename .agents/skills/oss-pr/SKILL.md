@@ -32,6 +32,8 @@ Open the pull request. Requires a passing evidence block from `oss-verify`. Do n
    - Title: outcome focused, for example `fix: allow typed template parameter defaults`. When the pull request closes several issues, name the shared outcome, not the first symptom.
    - Body: summary, `fixes #N` for each accepted issue, the evidence block, deferred items, and the AI disclosure checkbox.
    - If nothing was run in a tier, write "not run" and the reason. Do not hide it.
+   - Assign the pull request to the acceptor: `gh pr edit <N> --add-assignee <github_account>`. If the account lacks permission to assign, report it and continue.
+   - Confirm the link: `gh pr view <N> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'` must list every accepted issue. If one is missing, fix the `fixes #N` line in the body with `gh pr edit`. Do not add a comment to the issue, because the closing reference already shows the pull request on the issue.
 5. To update an existing pull request, read it with `gh pr view <N> --json title,body,commits,url`. Rewrite the title and body from the template and the new evidence block, keeping the `fixes #N` lines and the disclosure checkbox. Apply with `gh pr edit <N> --title "<title>" --body-file <file>`. Gate 2 is the review, so no separate approval is needed before the edit.
 6. Report the pull request URL, then run the CI loop below.
 
