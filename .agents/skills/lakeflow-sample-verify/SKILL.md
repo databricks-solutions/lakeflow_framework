@@ -56,19 +56,22 @@ Sample bundles load framework code from the deployed workspace path, not from th
 BUNDLE_AUTO_APPROVE=1 databricks bundle deploy -t dev --profile <profile>
 ```
 
-## Full end-to-end
+## End-to-end runs (standard vs risky)
 
-Use for runtime changes that affect many pipelines.
+Every pipeline end-to-end verification runs `feature_samples` (`feature_samples_run_job`) and at least Day 1 of `pattern_samples` (`pattern_samples_run_1_job`):
+
+- **Standard (`--runs 1`, default):** `feature_samples` + Day 1 `pattern_samples` (initial load and schema initialization).
+- **Risky (`--runs 4`):** `feature_samples` + all 4 `pattern_samples` runs (Day 1 initial load, Day 2/3 incremental updates, deletes, and snapshot overwrites, Day 4 re-activation). Required when the diff or issue touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), core orchestration or the spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`), or when requested by the contributor.
 
 ```bash
 cd samples
 BUNDLE_AUTO_APPROVE=1 ./deploy_and_test.sh \
   -u <user> -h <host> -p <profile> -c 1 -l <logical_env> \
   --catalog <catalog> --schema_namespace <schema_namespace> \
-  --runs 4
+  --runs <1|4>
 ```
 
-This deploys both sample bundles, runs the feature job, and runs the pattern jobs in sequence. Schemas created:
+This deploys both sample bundles, runs the feature job, and runs the selected `pattern_samples` jobs in sequence. Schemas created:
 
 | Bundle | Schema pattern |
 |--------|----------------|
@@ -77,9 +80,9 @@ This deploys both sample bundles, runs the feature job, and runs the pattern job
 
 For a refresh of an existing environment (step 1 of the ladder), run the jobs with a full refresh, for example `databricks bundle run feature_samples_run_job -t dev --profile <profile> --full-refresh-all`. Check that the flag applies to the job before you rely on it, and record the result in the evidence.
 
-## Narrow proof
+## Narrow proof (standalone / debugging only)
 
-Use when one template or pipeline is the subject of the change.
+Use during local development or debugging to iterate quickly on a single template or pipeline. Inside `oss-sdlc`, a narrow proof does not replace the standard (`--runs 1`) or risky (`--runs 4`) end-to-end run above.
 
 1. Prove the behaviour locally first with unit tests.
 2. Redeploy the framework.
@@ -125,6 +128,7 @@ The `deploy_*` scripts set `BUNDLE_VAR_*` values for deployment. A new shell nee
 
 ```markdown
 ## Sample verify result
+- Scope: standard (`--runs 1`) | risky (`--runs 4`, <reason>)
 - Framework deploy: OK/FAIL
 - Feature samples deploy: OK/FAIL (`logical_env=...`)
 - Feature job: <url> SUCCESS/FAIL

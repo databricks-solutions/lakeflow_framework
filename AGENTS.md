@@ -61,9 +61,9 @@ Run the tiers that match the change. CI runs most of them on every pull request.
 | Sample validation | `python scripts/validate_dataflows.py samples/` (or the affected bundle) | Samples or dataflow specs change |
 | Docs spelling | `bash scripts/ci/docs_spelling_check.sh` | `docs/` changes |
 | Docs HTML | `bash scripts/ci/docs_html_check.sh 19` | `docs/` changes |
-| Sample end-to-end | Deploy the framework bundle, then the affected samples, on Databricks | Runtime behaviour in `src/lakeflow_framework/` changes |
+| Sample end-to-end | Deploy the framework bundle, then `feature_samples` + Day 1 `pattern_samples` (`--runs 1`), or `--runs 4` on risky changes | Runtime behaviour in `src/lakeflow_framework/` changes |
 
-A sample end-to-end run needs a Databricks workspace. Contributors without one state "sample end-to-end: not run" in the pull request, and a maintainer runs it during review. Always redeploy the framework bundle before running samples, because sample jobs load framework code from the deployed workspace path, not from the local checkout.
+A sample end-to-end run needs a Databricks workspace. Standard runs execute `feature_samples` and Day 1 of `pattern_samples` (`./samples/deploy_and_test.sh ... --runs 1`). Risky changes (CDC/SCD, snapshot CDC, stateful or multi-source streaming, merge/apply-changes, schema evolution, core orchestrator or spec engine, or when flagged by the human) run all four incremental pattern runs (`--runs 4`). Contributors without a workspace state "sample end-to-end: not run" in the pull request, and a maintainer runs it during review. Always redeploy the framework bundle before running samples, because sample jobs load framework code from the deployed workspace path, not from the local checkout.
 
 ## Docs and communication style
 

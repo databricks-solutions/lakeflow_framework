@@ -34,6 +34,11 @@ Environment notes:
 
 Follow the `lakeflow-sample-verify` skill. It reads the sample group from the agent settings (see [AGENTS.md](../../../AGENTS.md#local-settings)), requires a framework redeploy before sample deployment, and refreshes the fixed `logical_env` environment first. It destroys sample bundles only at its escalation step, and drops schemas only with the contributor's confirmation.
 
+Scope selection (when runtime behaviour in `src/lakeflow_framework/` changed):
+
+- **Standard (`--runs 1`, default):** run `feature_samples` (`feature_samples_run_job`) and Day 1 of `pattern_samples` (`pattern_samples_run_1_job`) via `./samples/deploy_and_test.sh ... --runs 1`.
+- **Risky (`--runs 4`):** escalate to all four `pattern_samples` runs (`pattern_samples_run_1_job` through `run_4_job`, covering multi-day incremental loads, deletes, snapshot updates, and Day 4 re-activation) when the diff or accepted issue touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), core orchestration or the spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`), or when the human flagged the issue as risky at Gate 1. Check both the assessment and the actual `git diff` so scope expansion during implementation cannot miss `--runs 4`.
+
 ## Fix loop
 
 On failure, hand the failing output to `oss-implement`, re-run the failed tier, and repeat. Allow at most 2 fix rounds. After that, stop and report the failures. Do not open a pull request.
@@ -49,6 +54,6 @@ This block goes into the pull request test plan.
 - Integration: `pytest ...`: pass/fail/not run (<reason>)
 - Validate samples: `python scripts/validate_dataflows.py ...`: pass/fail/not run
 - Docs spelling and HTML: pass/fail/not run (<reason>)
-- Sample end-to-end: pass (<run URL or ID>) | fail | not run (<reason>)
+- Sample end-to-end: pass (standard `--runs 1` | risky `--runs 4`, <run URL or ID>) | fail | not run (<reason>)
 - Fix rounds: <0-2>
 ```

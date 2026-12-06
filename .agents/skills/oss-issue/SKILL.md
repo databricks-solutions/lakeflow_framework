@@ -39,7 +39,11 @@ Do not start any other stage during intake.
    - Does it avoid duplicating DABs resources such as pipelines, connectors, or jobs?
 4. Check for duplicates and shared causes: `gh issue list --repo databricks-solutions/lakeflow_framework --search "<keywords>" --state all`. Note issues that share a root cause, because they should share one fix. Also check for work already in flight: `gh pr list --repo databricks-solutions/lakeflow_framework --search "<issue number or keywords>" --state open` and `git branch -a --list '*<keyword>*'`, which covers both local and remote branches. Local-only branches often hold unpushed fixes. An open pull request for the same fix, or an assignee other than the person accepting, means the verdict is "needs information", not a second implementation.
 5. Check disclosure: if the request refers to unreleased or private-preview behaviour, flag it. Do not put those details in a public issue.
-6. Decide: accept, needs information, or decline. A decline must name the principle it fails.
+6. Classify sample end-to-end scope (`standard` vs `risky`) for runtime changes:
+   - `risky` (`feature_samples` + all 4 `pattern_samples` runs, `--runs 4`): touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), or core orchestration / spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`).
+   - `standard` (`feature_samples` + Day 1 `pattern_samples`, `--runs 1`): all other runtime changes.
+   - `none`: docs, CI, tests, or tooling changes with no runtime effect.
+7. Decide: accept, needs information, or decline. A decline must name the principle it fails.
 
 ## Output
 
@@ -48,6 +52,7 @@ Do not start any other stage during intake.
 - Verdict: accept | needs information | decline
 - Root cause or scope: <one or two sentences>
 - Principles: simple: pass/fail | wrap: pass/fail | DABs: pass/fail
+- Sample scope: standard (--runs 1) | risky (--runs 4, <reason>) | none
 - Related issues: #N (same cause) | none
 - Disclosure: public-safe | needs approval (<reason>)
 
