@@ -86,9 +86,10 @@ A sample end-to-end run needs a Databricks workspace. Contributors without one s
 Agents work in a gated pipeline. Procedures are in [`.agents/skills/pr-flow/SKILL.md`](.agents/skills/pr-flow/SKILL.md).
 
 - **Gate 1 (human): issue acceptance.** The agent stops after assessing an issue and waits for an explicit acceptance.
-- **Gate 2 (human): pull request approval and merge.** The agent stops after opening the pull request. A maintainer reviews, and merges on GitHub.
+- **Gate 2 (human): pull request approval and merge.** The agent stops after the CI loop. A maintainer approves on GitHub. The issue acceptor squash merges, and that merge is their sign-off. The agent never merges.
 - All other stages run automatically: implementation, the critic review, the test gate, the version bump, and post-merge tagging, release, and docs verification.
 - **`supervised` mode.** If the request says `supervised`, the agent also stops for confirmation before branching, before the version bump, before release publication, and before posting any reporter comment.
+- **Credit.** The issue acceptor is the contributor for an accepted issue. The pull request is opened from the acceptor's account. The maintainer who approves is listed as reviewer. Release notes credit both.
 - **Never automatic, in any mode:** merging pull requests, posting comments on public issues or pull requests without explicit instruction, destructive workspace actions (`destroy`, dropping schemas outside the run's own sample schemas), and pushing to `main`.
 
 ## Local settings

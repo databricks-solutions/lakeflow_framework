@@ -55,7 +55,7 @@ Never push to `main`, and never force push.
 
 ## Gate 2 (human)
 
-Stop here. The reviewer approves and squash merges on GitHub. Do not merge, enable auto-merge, or approve the pull request yourself.
+Stop here. A maintainer other than the author approves on GitHub, and the issue acceptor squash merges. That merge is the acceptor's sign-off. Do not merge, enable auto-merge, or approve the pull request yourself.
 
 After the merge, the next stage is `oss-release`.
 

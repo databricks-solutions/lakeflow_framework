@@ -27,6 +27,7 @@ Runs after Gate 2. Tags the merged change, publishes the release, verifies the d
 
    Release notes use these sections:
    - `Summary`: what changed and who is affected.
+   - `Credits`: the contributor (the issue acceptor who opened the pull request) and the reviewer (the maintainer who approved it).
    - `What's new or fixed`: grouped by area, with issue references.
    - `Upgrade notes`: **Unaffected users:** no action. **Affected users:** what to change or retest.
 
