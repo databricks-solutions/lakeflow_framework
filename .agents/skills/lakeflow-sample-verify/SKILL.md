@@ -60,6 +60,36 @@ Use when one template or pipeline is the subject of the change.
 4. Run one task from the feature job: `databricks bundle run feature_samples_run_job -t dev --profile <profile> --only <tasks>`
 5. Check the expected tables with SQL.
 
+For a change to a pattern bundle only, deploy and run just that bundle:
+
+```bash
+./samples/deploy_pattern_samples.sh -u <user> -h <host> -p <profile> -c 1 -l <logical_env> \
+  --catalog <catalog> --schema_namespace lakeflow_samples
+# then from samples/pattern_samples, with BUNDLE_VAR_bronze/silver/gold_schema set
+databricks bundle run pattern_samples_run_1_job -t dev --profile <profile>
+```
+
+## Minimal template sample
+
+When a template fix needs its own proof, add the smallest sample that exercises it:
+
+- One template parameter with a typed, non-empty default. This is the case under test.
+- Two `parameter_sets`: one that omits the parameter (uses the default) and one that overrides it with an observable difference.
+- Read from an existing staging table such as `src_customer` rather than adding seed data.
+- Keep schemas optional when Delta can infer them.
+
+Put the template under `samples/feature_samples/src/templates/` and the dataflow spec under `samples/feature_samples/src/dataflows/template_samples/dataflowspec/`.
+
+## DDL and schemaPath notes
+
+- Targets and schema-on-read sources accept both `.json` and `.ddl` schema files.
+- The feature samples include a DDL schema case (`ddl_schema_main.json` with `feature_ddl_schema.ddl`) that exercises target DDL.
+- Use a unique `logical_env` for each run, so a schema left behind by a broken DDL run cannot collide with the new one.
+
+## Compute
+
+Use serverless compute (`-c 1`) unless the local config says otherwise.
+
 ## Bundle variables
 
 The `deploy_*` scripts set `BUNDLE_VAR_*` values for deployment. A new shell needs them again before `bundle run`. `deploy_and_test.sh` handles this. For manual runs, set at least `logical_env`, `catalog`, `schema`, `schema_namespace`, `framework_source_path`, and `workspace_host`. Pattern bundles also need `bronze_schema`, `silver_schema`, and `gold_schema`.

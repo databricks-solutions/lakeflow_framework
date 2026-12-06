@@ -28,10 +28,11 @@ Open the pull request. Requires a passing evidence block from `oss-verify`. Do n
 2. Commit. Use a conventional subject such as `fix(nodespec): qualify MV flow targetTable`. Add the trailer `Assisted-by: <tool> (<model>)` when AI assistance was used. Do not use `--no-verify`.
 3. Push with `git push -u origin <branch>`. Never push to `main`.
 4. Open the pull request with `gh pr create --base main --head <branch>`, using the title and body from [pull_request_template.md](../../../.github/pull_request_template.md):
-   - Title: outcome focused, for example `fix: allow typed template parameter defaults`.
+   - Title: outcome focused, for example `fix: allow typed template parameter defaults`. When the pull request closes several issues, name the shared outcome, not the first symptom.
    - Body: summary, `fixes #N` for each accepted issue, the evidence block, deferred items, and the AI disclosure checkbox.
    - If nothing was run in a tier, write "not run" and the reason. Do not hide it.
-5. Report the pull request URL.
+5. To update an existing pull request, read it with `gh pr view <N> --json title,body,commits,url`. Rewrite the title and body from the template and the new evidence block, keeping the `fixes #N` lines and the disclosure checkbox. Apply with `gh pr edit <N> --title "<title>" --body-file <file>`. Gate 2 is the review, so no separate approval is needed before the edit.
+6. Report the pull request URL.
 
 ## Gate 2 (human)
 

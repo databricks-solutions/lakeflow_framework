@@ -9,6 +9,7 @@ databricks_profile: <your CLI profile name>
 databricks_host: https://<your-workspace>.cloud.databricks.com
 catalog: main
 schema_namespace: lakeflow_samples
+compute: serverless # passed as -c 1 to the deploy scripts
 workspace_user: <your workspace username>
 logical_env_suffix: <short unique suffix per run, for example _run1>
 github_maintainer_account: <gh account with write access, used for releases>

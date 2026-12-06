@@ -20,12 +20,12 @@ Assess an issue. Do not change code, branches, or GitHub state.
 ## Steps
 
 1. Read the issue, including comments and linked pull requests.
-2. Map the symptom or request to the code. Use `Grep` and `Read` to find the relevant framework path, and look at the existing tests.
+2. Map the symptom or request to the code. Use `Grep` and `Read` to find the relevant framework path, and look at the existing tests. Where it is safe, reproduce the symptom read-only, for example by running an existing unit test or a read-only script. Do not edit files to do this.
 3. Check the principles in [AGENTS.md](../../../AGENTS.md):
    - Keep it simple: is the change the minimum needed?
    - Wrap, do not replicate: does the request belong in framework metadata, and does it avoid re-implementing a Databricks feature?
    - Does it avoid duplicating DABs resources such as pipelines, connectors, or jobs?
-4. Check for duplicates and shared causes: `gh issue list --repo databricks-solutions/lakeflow_framework --search "<keywords>" --state all`. Note issues that share a root cause, because they should share one fix. Also check for work already in flight: `gh pr list --repo databricks-solutions/lakeflow_framework --search "<issue number or keywords>" --state open` and `git branch -r --list '*<keyword>*'`. An open pull request for the same fix means the verdict is "needs information", not a second implementation.
+4. Check for duplicates and shared causes: `gh issue list --repo databricks-solutions/lakeflow_framework --search "<keywords>" --state all`. Note issues that share a root cause, because they should share one fix. Also check for work already in flight: `gh pr list --repo databricks-solutions/lakeflow_framework --search "<issue number or keywords>" --state open` and `git branch -a --list '*<keyword>*'`, which covers both local and remote branches. Local-only branches often hold unpushed fixes. An open pull request for the same fix means the verdict is "needs information", not a second implementation.
 5. Check disclosure: if the request refers to unreleased or private-preview behaviour, flag it. Do not put those details in a public issue.
 6. Decide: accept, needs information, or decline. A decline must name the principle it fails.
 

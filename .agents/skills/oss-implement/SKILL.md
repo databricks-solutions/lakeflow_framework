@@ -16,6 +16,10 @@ Implement an accepted issue. The issue must be accepted at Gate 1 before you sta
 - The issue is accepted (see `oss-issue`), and the root cause or scope is known.
 - The working tree has no unrelated changes. Check with `git status --short`. If there are unrelated changes, stop and ask.
 
+## Existing pull request
+
+If an open pull request already covers one of the linked issues, do not widen its scope to cover another issue. Report the overlap in the output and stop. One pull request can cover two issues only when the same change fixes both.
+
 ## Steps
 
 1. Fetch and branch:
