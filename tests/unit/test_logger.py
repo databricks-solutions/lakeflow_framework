@@ -68,6 +68,19 @@ class TestCompositeLogger:
         composite.info("hello")
         primary.info.assert_called_once_with("hello")
 
+    def test_primary_receives_args_and_kwargs_together(self):
+        primary, mirror = MagicMock(), MagicMock()
+        composite = CompositeLogger(primary=primary, mirror=mirror)
+        composite.error("failed for %s", "x", exc_info=True)
+        primary.error.assert_called_once_with("failed for %s", "x", exc_info=True)
+        mirror.error.assert_called_once_with("failed for %s", "x", exc_info=True)
+
+    def test_primary_receives_args_without_kwargs(self):
+        primary, mirror = MagicMock(), MagicMock()
+        composite = CompositeLogger(primary=primary, mirror=mirror)
+        composite.info("loaded %s", "spec")
+        primary.info.assert_called_once_with("loaded %s", "spec")
+
     def test_primary_failure_still_attempts_mirror(self):
         primary = MagicMock()
         primary.info.side_effect = RuntimeError("primary failed")

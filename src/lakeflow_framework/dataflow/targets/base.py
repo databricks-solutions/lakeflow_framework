@@ -140,7 +140,7 @@ class BaseTargetDelta():
 
         # Initialize operational metadata schema
         if self.operational_metadata_schema:
-            self.logger.info(f"Adding operational metadata schema to table: {self.table}")
+            self.logger.info("Adding operational metadata schema to table: %s", self.table)
             self._add_columns(self.operational_metadata_schema.fields)
 
     @property
@@ -270,7 +270,7 @@ class BaseTargetDelta():
         logger = self.logger
         substitution_manager = self.substitution_manager
 
-        logger.info(f"Creating Delta Table: {self.table}, Type: {self.type}")
+        logger.info("Creating Delta Table: %s, Type: %s", self.table, self.type)
 
         schema = None
         if self.schema_type == "json":
@@ -279,9 +279,9 @@ class BaseTargetDelta():
             if substitution_manager:
                 schema = substitution_manager.substitute_string(self.schema)
         
-        logger.debug(f"Schema Type: {self.schema_type}, Schema for {self.table}: {schema}")
-        logger.debug(f"Expectations: {self.table}, {expectations}")
-        logger.debug(f"Config Flags: {self.configFlags}")
+        logger.debug("Schema Type: %s, Schema for %s: %s", self.schema_type, self.table, schema)
+        logger.debug("Expectations: %s, %s", self.table, expectations)
+        logger.debug("Config Flags: %s", self.configFlags)
 
         self._create_table(schema, expectations, features)
 
@@ -339,6 +339,6 @@ class BaseSink(ABC):
     def create_sink(self) -> None:
         """Create a sink with the specified name, type, and options."""
         logger = self.logger
-        logger.info(f"Creating Sink: {self.sink_name}, Type: {self.sink_type}")
-        logger.info(f"Sink Options: {self.sink_options}")
+        logger.info("Creating Sink: %s, Type: %s", self.sink_name, self.sink_type)
+        logger.info("Sink Options: %s", self.sink_options)
         dp.create_sink(f"`{self.sink_name}`", self.sink_type, self.sink_options)

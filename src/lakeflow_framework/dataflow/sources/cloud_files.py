@@ -24,8 +24,8 @@ class SourceCloudFiles(BaseSourceWithSchemaOnRead):
         spark = self.spark
         logger = self.logger
 
-        logger.debug(f"Reading Cloud Files from {source_path}")
-        logger.debug(f"Reader Config: {read_config}")
+        logger.debug("Reading Cloud Files from %s", source_path)
+        logger.debug("Reader Config: %s", read_config)
         
         reader = spark.readStream.format("cloudFiles").options(**reader_options)
         df = reader.schema(schema).load(source_path) \

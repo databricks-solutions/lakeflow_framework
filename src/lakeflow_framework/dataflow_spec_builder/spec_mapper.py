@@ -73,9 +73,12 @@ class SpecMapper:
         """
         self.logger.info(
             "Spec Mapper - Applying Mappings:\n"
-            f"    Max Workers: {self.max_workers}\n"
-            f"    Global Dataflow Spec Version (optional): {global_version}"
-            f"    Spec Count: {len(specs) if specs else 0}"
+            "    Max Workers: %s\n"
+            "    Global Dataflow Spec Version (optional): %s"
+            "    Spec Count: %s",
+            self.max_workers,
+            global_version,
+            len(specs) if specs else 0
         )
 
         if not specs:
@@ -100,11 +103,11 @@ class SpecMapper:
                 spec_path, spec_payload, error = future.result()
                 if error:
                     errors[spec_path] = error
-                    self.logger.warning(f"Failed to apply mapping for {spec_path}: {error}")
+                    self.logger.warning("Failed to apply mapping for %s: %s", spec_path, error)
                 results[spec_path] = spec_payload
         
         if errors and not ignore_errors:
-            self.logger.warning(f"Some specs failed during mapping: {errors}")
+            self.logger.warning("Some specs failed during mapping: %s", errors)
         
         return results
     
@@ -168,7 +171,7 @@ class SpecMapper:
             if spec_version:
                 mapping = self.get_mapping(spec_version)
                 self.logger.info(
-                    f"Using spec-specific mapping version {spec_version} for {spec_id}"
+                    "Using spec-specific mapping version %s for %s", spec_version, spec_id
                 )
             
             if not mapping:
@@ -210,11 +213,11 @@ class SpecMapper:
         
         moved_keys = []
         
-        self.logger.debug(f"Applying mapping to spec: {spec_path}")
+        self.logger.debug("Applying mapping to spec: %s", spec_path)
         
         # 1. Move operations (recursive)
         if move_ops:
-            self.logger.debug(f"Applying move operations: {move_ops}")
+            self.logger.debug("Applying move operations: %s", move_ops)
             for src, dest_config in move_ops.items():
                 # Parse the destination and condition from config
                 if isinstance(dest_config, str):
@@ -233,17 +236,17 @@ class SpecMapper:
         
         # 2. Rename specific operations
         if rename_specific_ops:
-            self.logger.debug(f"Applying rename specific operations: {rename_specific_ops}")
+            self.logger.debug("Applying rename specific operations: %s", rename_specific_ops)
             for src, dest_config in rename_specific_ops.items():
                 dest, should_apply = self._parse_conditional_operation(dest_config, spec_data)
                 if should_apply and dest:
                     self._rename_key_specific(spec_data, src, dest)
                 elif not should_apply:
-                    self.logger.debug(f"Skipping rename '{src}' - condition not met")
+                    self.logger.debug("Skipping rename '%s' - condition not met", src)
         
         # 3. Rename all operations (recursive)
         if rename_all_ops:
-            self.logger.debug(f"Applying rename all operations: {rename_all_ops}")
+            self.logger.debug("Applying rename all operations: %s", rename_all_ops)
             filtered_rename_all = {}
             for src, dest_config in rename_all_ops.items():
                 dest, should_apply = self._parse_conditional_operation(dest_config, spec_data)
@@ -257,7 +260,7 @@ class SpecMapper:
         
         # 5. Delete explicit keys
         if delete_ops:
-            self.logger.debug(f"Applying delete operations: {delete_ops}")
+            self.logger.debug("Applying delete operations: %s", delete_ops)
             for key, delete_config in delete_ops.items():
                 if isinstance(delete_config, bool) and delete_config:
                     self._delete_key(spec_data, key)
@@ -268,8 +271,8 @@ class SpecMapper:
                 else:
                     self._delete_key(spec_data, key)
         
-        self.logger.info(f"Mapping applied to spec: {spec_path}")
-        self.logger.info(f"Mapped spec: {spec_data}")
+        self.logger.info("Mapping applied to spec: %s", spec_path)
+        self.logger.info("Mapped spec: %s", spec_data)
         return spec_data
 
     # Condition Evaluation
@@ -295,7 +298,7 @@ class SpecMapper:
             should_apply = self._evaluate_condition(data, condition)
             return target, should_apply
         else:
-            self.logger.warning(f"Invalid operation value format: {operation_value}")
+            self.logger.warning("Invalid operation value format: %s", operation_value)
             return None, False
     
     def _evaluate_condition(self, data: Dict, condition: Optional[Dict]) -> bool:
@@ -451,7 +454,7 @@ class SpecMapper:
             for key, value in obj.items():
                 new_key = key_mapping.get(key, key)
                 if new_key != key:
-                    self.logger.debug(f"Renaming key '{key}' to '{new_key}'")
+                    self.logger.debug("Renaming key '%s' to '%s'", key, new_key)
                 renamed_obj[new_key] = self._rename_keys_recursive(value, key_mapping)
             return renamed_obj
         elif isinstance(obj, list):

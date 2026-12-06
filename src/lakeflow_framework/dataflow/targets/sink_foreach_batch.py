@@ -53,8 +53,8 @@ class TargetForEachBatchSink(BaseSink, SqlMixin):
     def create_sink(self) -> None:
         """Create a sink with the specified name, type, and options."""
         logger = self.logger
-        logger.info(f"Creating Sink: {self.sink_name}, Type: {self.sink_type} - {self.type}")
-        logger.info(f"Config: {self.config}")
+        logger.info("Creating Sink: %s, Type: %s - %s", self.sink_name, self.sink_type, self.type)
+        logger.info("Config: %s", self.config)
 
         if self.type == ForEachBatchSinkType.BASIC_SQL:
             self._create_sink_basic_sql()
@@ -131,10 +131,10 @@ class TargetForEachBatchSink(BaseSink, SqlMixin):
         
         # Load the function from module or path
         if module_ref:
-            self.logger.debug(f"Loading batch function from module: {module_ref}")
+            self.logger.debug("Loading batch function from module: %s", module_ref)
             python_function = utility.load_python_function_from_module(module_ref)
         elif function_path:
-            self.logger.debug(f"Loading batch function from path: {function_path}")
+            self.logger.debug("Loading batch function from path: %s", function_path)
             python_function = utility.load_python_function(
                 function_path,
                 "micro_batch_function",

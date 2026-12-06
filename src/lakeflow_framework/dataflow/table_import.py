@@ -33,7 +33,7 @@ def create_table_import_flow(
 
     # Create Flows for table being imported
     if not cdc_settings:
-        logger.info(f"Table Import: Append Only: Creating source view: {view_name}")
+        logger.info("Table Import: Append Only: Creating source view: %s", view_name)
         View(
             viewName=view_name,
             mode=Mode.BATCH,
@@ -43,7 +43,7 @@ def create_table_import_flow(
             dataflow_config=dataflow_config
         )
 
-        logger.info(f"Table Import: Creating append flow: {flow_name}")
+        logger.info("Table Import: Creating append flow: %s", flow_name)
         # If not CDC create append flow for table being imported
         @dp.append_flow(name=f"f_import_append_{source_details.table}", target=target_table_name, once=True)
         def flow_migrate_table():
@@ -51,7 +51,7 @@ def create_table_import_flow(
 
     else:
         # If SCD Type 2
-        logger.info(f"Table Import: CDC: Creating source view: {view_name}")
+        logger.info("Table Import: CDC: Creating source view: %s", view_name)
         View(
             viewName=view_name,
             mode=Mode.STREAM,
@@ -63,7 +63,7 @@ def create_table_import_flow(
 
         cdc_settings_with_deletes = None
         if cdc_settings.scd_type == "2":
-            logger.debug(f"Table Import: Handling SCD Type 2")
+            logger.debug("Table Import: Handling SCD Type 2")
 
             is_deleted_column = "is_deleted"
             start_at_column = SystemColumns.SCD2Columns.SCD2_START_AT.value
@@ -95,7 +95,7 @@ def create_table_import_flow(
             )
             
             # Create view for table being imported with deletes
-            logger.debug(f"Table Import: Creating view to handle soft deletes / closed records: {view_name}")
+            logger.debug("Table Import: Creating view to handle soft deletes / closed records: %s", view_name)
             view_with_deletes_name = f"{view_name}_with_deletes"
             @dp.view(name=view_with_deletes_name)
             def view_with_deletes():
