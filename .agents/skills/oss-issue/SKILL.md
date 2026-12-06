@@ -33,17 +33,18 @@ Do not start any other stage during intake.
 
 1. Read the issue, including comments and linked pull requests.
 2. Map the symptom or request to the code. Use `Grep` and `Read` to find the relevant framework path, and look at the existing tests. Where it is safe, reproduce the symptom read-only, for example by running an existing unit test or a read-only script. Do not edit files to do this.
-3. Check the principles in [AGENTS.md](../../../AGENTS.md):
+3. Check git and pull request history for prior fixes, regressions, and design intent on the affected lines: `git log --oneline -n 15 -- <paths>`, `git log -S "<symbol_or_key>" --oneline`, and `gh pr list --repo databricks-solutions/lakeflow_framework --state merged --search "<keywords>"`. Read any prior pull requests or closed issues on the same path so the fix does not undo an earlier bug fix or repeat a reverted approach.
+4. Check the principles in [AGENTS.md](../../../AGENTS.md):
    - Keep it simple: is the change the minimum needed?
    - Wrap, do not replicate: does the request belong in framework metadata, and does it avoid re-implementing a Databricks feature?
    - Does it avoid duplicating DABs resources such as pipelines, connectors, or jobs?
-4. Check for duplicates and shared causes: `gh issue list --repo databricks-solutions/lakeflow_framework --search "<keywords>" --state all`. Note issues that share a root cause, because they should share one fix. Also check for work already in flight: `gh pr list --repo databricks-solutions/lakeflow_framework --search "<issue number or keywords>" --state open` and `git branch -a --list '*<keyword>*'`, which covers both local and remote branches. Local-only branches often hold unpushed fixes. An open pull request for the same fix, or an assignee other than the person accepting, means the verdict is "needs information", not a second implementation.
-5. Check disclosure: if the request refers to unreleased or private-preview behaviour, flag it. Do not put those details in a public issue.
-6. Classify sample end-to-end scope (`standard` vs `risky`) for runtime changes:
+5. Check for duplicates and shared causes: `gh issue list --repo databricks-solutions/lakeflow_framework --search "<keywords>" --state all`. Note issues that share a root cause, because they should share one fix. Also check for work already in flight: `gh pr list --repo databricks-solutions/lakeflow_framework --search "<issue number or keywords>" --state open` and `git branch -a --list '*<keyword>*'`, which covers both local and remote branches. Local-only branches often hold unpushed fixes. An open pull request for the same fix, or an assignee other than the person accepting, means the verdict is "needs information", not a second implementation.
+6. Check disclosure: if the request refers to unreleased or private-preview behaviour, flag it. Do not put those details in a public issue.
+7. Classify sample end-to-end scope (`standard` vs `risky`) for runtime changes:
    - `risky` (`feature_samples` + all 4 `pattern_samples` runs, `--runs 4`): touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), or core orchestration / spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`).
    - `standard` (`feature_samples` + Day 1 `pattern_samples`, `--runs 1`): all other runtime changes.
    - `none`: docs, CI, tests, or tooling changes with no runtime effect.
-7. Decide: accept, needs information, or decline. A decline must name the principle it fails.
+8. Decide: accept, needs information, or decline. A decline must name the principle it fails.
 
 ## Output
 
@@ -51,6 +52,7 @@ Do not start any other stage during intake.
 ## Assessment
 - Verdict: accept | needs information | decline
 - Root cause or scope: <one or two sentences>
+- Prior history / regressions: <prior PRs, commits, or closed issues on the same path, and any regression constraint> | none
 - Principles: simple: pass/fail | wrap: pass/fail | DABs: pass/fail
 - Sample scope: standard (--runs 1) | risky (--runs 4, <reason>) | none
 - Related issues: #N (same cause) | none

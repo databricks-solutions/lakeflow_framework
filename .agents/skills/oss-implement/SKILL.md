@@ -31,6 +31,7 @@ If you find a bug that is a prerequisite for a correct fix, or that sits in the 
    - Name the branch `fix/<slug>` for bugs or `feature/<slug>` for features. Use lowercase words separated by hyphens.
    - `git switch -c <branch> origin/main`. If the branch already exists locally or on `origin`, stop and ask.
 2. Implement the minimal change. Follow [AGENTS.md](../../../AGENTS.md) for code standards, performance, and security.
+   - Check `git log` / `git blame` on the lines you touch and any existing tests for them so you preserve prior bug fixes and intentional behaviour rather than reintroducing a closed issue.
    - Match the neighbouring code. Do not refactor unrelated code.
    - Keep changes backwards compatible unless the issue requires otherwise.
    - Reuse existing helpers. Do not add a helper that duplicates one.
