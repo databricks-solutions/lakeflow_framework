@@ -19,6 +19,10 @@ Fixes #
 - [ ] Docs spelling and HTML checks (if `docs/` changed)
 - [ ] Sample end-to-end on Databricks (if runtime behaviour changed). State "not run" if you have no workspace; a maintainer will run it during review.
 
+## Assumptions and decisions
+
+<!-- Gaps resolved without asking, and any human decision on reversing prior behaviour or design. Delete the section if none. -->
+
 ## Deferred items
 
 <!-- Nits or follow-ups intentionally left out of this PR. Delete the section if none. -->

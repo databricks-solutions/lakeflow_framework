@@ -18,11 +18,15 @@ Implement an accepted issue. The issue must be accepted at Gate 1 before you sta
 
 ## Existing pull request
 
-If an open pull request already covers one of the linked issues, do not widen its scope to cover another issue. Report the overlap in the output and stop. One pull request can cover two issues only when the same change fixes both, or when a human approves a coupled bug at the scope gate (see `oss-sdlc`).
+If an open pull request already covers one of the linked issues, do not widen its scope to cover another issue. Report the overlap in the output and stop. One pull request can cover two issues only when the same change fixes both, or when a human approves a coupled bug at the decision gate (see `oss-sdlc`).
 
 ## Coupled bugs found during the work
 
-If you find a bug that is a prerequisite for a correct fix, or that sits in the lines you are changing for a different cause, do not fix it silently and do not drop it. Stop at the scope gate in `oss-sdlc` with your recommendation. Bugs unrelated to the change are drafted as separate issues and left alone.
+If you find a bug that is a prerequisite for a correct fix, or that sits in the lines you are changing for a different cause, do not fix it silently and do not drop it. Stop at the decision gate in `oss-sdlc` with your recommendation. Bugs unrelated to the change are drafted as separate issues and left alone.
+
+## Reversing prior behaviour or design
+
+Work from the prior-fix constraints in the Gate 1 assessment. Do not search the history again unless your change touches code the constraints do not cover. If the change would reverse a constraint (flip a default, change a config's meaning, remove or loosen a test assertion, contradict the docs or a merged change's intent, or break backwards compatibility), do not pick for the human. Stop at the decision gate in `oss-sdlc` with the options, what each undoes, and your recommendation. A change that only adds behaviour never triggers it.
 
 ## Steps
 
@@ -31,7 +35,8 @@ If you find a bug that is a prerequisite for a correct fix, or that sits in the 
    - Name the branch `fix/<slug>` for bugs or `feature/<slug>` for features. Use lowercase words separated by hyphens.
    - `git switch -c <branch> origin/main`. If the branch already exists locally or on `origin`, stop and ask.
 2. Implement the minimal change. Follow [AGENTS.md](../../../AGENTS.md) for code standards, performance, and security.
-   - Check `git log` / `git blame` on the lines you touch and any existing tests for them so you preserve prior bug fixes and intentional behaviour rather than reintroducing a closed issue.
+   - Preserve every prior-fix constraint. Check `git blame` only for lines you touch that the constraints do not cover.
+   - When you resolve a gap without asking, note it as an assumption for the pull request body.
    - Match the neighbouring code. Do not refactor unrelated code.
    - Keep changes backwards compatible unless the issue requires otherwise.
    - Reuse existing helpers. Do not add a helper that duplicates one.
@@ -51,5 +56,7 @@ When `oss-critic` returns blocking findings, fix each one, re-run the affected t
 - Branch: `<branch>` from origin/main <sha>
 - Changes: `path`: <what>
 - Tests: `<command>`: pass/fail
+- Assumptions: <decisions made without asking> | none
+- Decisions: <decision gate picks> | none
 - Not done: commit, push, pull request (next stages)
 ```

@@ -33,7 +33,9 @@ Do not start any other stage during intake.
 
 1. Read the issue, including comments and linked pull requests.
 2. Map the symptom or request to the code. Use `Grep` and `Read` to find the relevant framework path, and look at the existing tests. Where it is safe, reproduce the symptom read-only, for example by running an existing unit test or a read-only script. Do not edit files to do this.
-3. Check git and pull request history for prior fixes, regressions, and design intent on the affected lines: `git log --oneline -n 15 -- <paths>`, `git log -S "<symbol_or_key>" --oneline`, and `gh pr list --repo databricks-solutions/lakeflow_framework --state merged --search "<keywords>"`. Read any prior pull requests or closed issues on the same path so the fix does not undo an earlier bug fix or repeat a reverted approach.
+3. Check git and pull request history on the affected lines: `git log --oneline -n 15 -- <paths>`, `git log -L <range>:<file>`, `git log -S "<symbol_or_key>" --oneline`, and `gh pr list --repo databricks-solutions/lakeflow_framework --state merged --search "<keywords>"`. Follow the PR and issue numbers in those commit messages and read them. Produce two things, once, so later stages reuse them instead of searching again:
+   - **Regression origin** (bugs only): the change that introduced the reported behaviour, with its PR and version or date, or "long-standing" or "by design". Say "not determined" if the history is unclear. Do not guess.
+   - **Prior-fix constraints**: one line per earlier fix or design decision on the affected code that the change must preserve, with the PR or issue number, the behaviour it protects, and the test that covers it (or "no test").
 4. Check the principles in [AGENTS.md](../../../AGENTS.md):
    - Keep it simple: is the change the minimum needed?
    - Wrap, do not replicate: does the request belong in framework metadata, and does it avoid re-implementing a Databricks feature?
@@ -44,7 +46,9 @@ Do not start any other stage during intake.
    - `risky` (`feature_samples` + all 4 `pattern_samples` runs, `--runs 4`): touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), or core orchestration / spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`).
    - `standard` (`feature_samples` + Day 1 `pattern_samples`, `--runs 1`): all other runtime changes.
    - `none`: docs, CI, tests, or tooling changes with no runtime effect.
-8. Decide: accept, needs information, or decline. A decline must name the principle it fails.
+8. Check for real gaps. Ask a question only when the answer changes the user-visible contract, cannot be derived from the code, docs, history, or a sensible default, and is expensive to reverse if guessed wrong. Everything else becomes an assumption: state it, and the critic will challenge it. Do not run discovery on feature issues, because they are expected to arrive shaped. List the questions in the Gate 1 block so the human answers once.
+9. Note whether the likely fix would reverse a prior-fix constraint (a default, a config meaning, a tested behaviour, or documented behaviour). If so, say so under the constraints and name the options. The human picks at the decision gate in `oss-sdlc` once implementation reaches it, or at Gate 1 when the options are already clear.
+10. Decide: accept, needs information, or decline. A decline must name the principle it fails. Use "needs information" only for a gap that survived step 8.
 
 ## Output
 
@@ -52,14 +56,20 @@ Do not start any other stage during intake.
 ## Assessment
 - Verdict: accept | needs information | decline
 - Root cause or scope: <one or two sentences>
-- Prior history / regressions: <prior PRs, commits, or closed issues on the same path, and any regression constraint> | none
+- Regression origin: introduced by <PR, version or date> | long-standing | by design | not determined | n/a (feature)
+- Prior-fix constraints: <PR or issue>: <behaviour it protects> (test: <path or none>) | none
+- Would reverse a constraint: no | yes (<constraint>, options: <list>, recommended: <option>)
+- Assumptions: <decisions made without asking> | none
 - Principles: simple: pass/fail | wrap: pass/fail | DABs: pass/fail
 - Sample scope: standard (--runs 1) | risky (--runs 4, <reason>) | none
 - Related issues: #N (same cause) | none
 - Disclosure: public-safe | needs approval (<reason>)
 
+## Questions (real gaps only)
+<numbered questions, each with a recommended answer> | none
+
 ## Gate 1 (human)
-Accept #N to continue to implementation? Reply "accept #N" to continue.
+Accept #N to continue to implementation? Reply "accept #N" to continue, with answers to any questions above.
 ```
 
 ## Drafting a new issue

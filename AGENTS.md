@@ -18,7 +18,8 @@ An issue is accepted when all of these hold:
 
 - The problem is stated with a concrete symptom or use case, and the bug template fields or feature template fields are filled in.
 - It passes the three principles above.
-- It is not a duplicate of an open issue. If several issues share a root cause, group them under one fix. A bug found during the work joins the same pull request only when it is coupled to the change and a human approves it at the scope gate.
+- It is not a duplicate of an open issue. If several issues share a root cause, group them under one fix. A bug found during the work joins the same pull request only when it is coupled to the change and a human approves it at the decision gate.
+- Its prior history is recorded: whether the reported behaviour is a regression and which change introduced it, and the prior-fix constraints, meaning earlier fixes and design decisions on the affected code that the change must preserve.
 - It is safe to make public. Do not include unreleased or private-preview feature details unless they are approved for disclosure.
 
 ## Code standards
@@ -87,7 +88,11 @@ Agents work in a gated pipeline. Procedures are in [`.agents/skills/oss-sdlc/SKI
 
 - **Gate 1 (human): issue acceptance.** The agent stops after assessing an issue and waits for an explicit acceptance.
 - **Settings prerequisite (not a gate).** Immediately after Gate 1, before any branch or change, the agent reads and validates the local settings and asks for any that are missing. See [Local settings](#local-settings).
-- **Scope gate (human, only when triggered).** If implementation or the critic finds a bug coupled to the change, the agent stops and asks whether to include it in the same pull request or draft it as a separate issue. Coupled means a prerequisite for a correct fix, or the same lines changed for a different cause. Including it counts as Gate 1 acceptance of that issue. Unrelated findings are always drafted as separate issues.
+- **Decision gate (human, only when triggered).** The agent stops and asks a human to decide in two cases.
+  - **Coupled bug.** Implementation or the critic finds a bug coupled to the change: a prerequisite for a correct fix, or the same lines changed for a different cause. The human chooses to include it in the same pull request, which counts as Gate 1 acceptance of that issue, or to draft it as a separate issue. Unrelated findings are always drafted as separate issues.
+  - **Reversal of prior behaviour or design.** The change would flip a default or change what a config means, remove or loosen an existing test assertion, contradict the docs or a merged change's stated intent, or break backwards compatibility. The agent presents the options, what each one undoes, and a recommendation, and the human picks. A change that only adds behaviour does not trigger the gate.
+- **Clarifying questions (real gaps only).** The agent asks a question only when the answer changes the user-visible contract, cannot be derived from the code, docs, history, or a sensible default, and is expensive to reverse if guessed wrong. Questions are batched into the Gate 1 interaction. Every other gap is resolved by the agent, listed under Assumptions in the pull request body, and challenged by the critic. Feature issues are expected to arrive already shaped, so the agent does not run discovery on them.
+- **Pull request feedback (revise).** After the pull request is open, the agent acts on review comments, failed checks, or a direct instruction with additive commits on the same branch. It drafts replies to review threads for the human to post, and never posts or resolves threads itself.
 - **Gate 2 (human): pull request approval and merge.** The agent stops after the CI loop. A maintainer approves on GitHub. The issue acceptor squash merges, and that merge is their sign-off. The agent never merges.
 - All other stages run automatically: implementation, the critic review, the test gate, the version bump, and post-merge tagging, release, and docs verification.
 - **`supervised` mode.** If the request says `supervised`, the agent also stops for confirmation before branching, before the version bump, before release publication, and before posting any reporter comment.

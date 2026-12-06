@@ -30,7 +30,7 @@ Open the pull request. Requires a passing evidence block from `oss-verify`. Do n
 3. Confirm that `gh api user --jq .login` equals `github_account` in the agent settings (see [AGENTS.md](../../../AGENTS.md#local-settings)). Then push with `git push -u origin <branch>`. Never push to `main`.
 4. Open the pull request with `gh pr create --base main --head <branch>`, using the title and body from [pull_request_template.md](../../../.github/pull_request_template.md):
    - Title: outcome focused, for example `fix: allow typed template parameter defaults`. When the pull request closes several issues, name the shared outcome, not the first symptom.
-   - Body: summary, `fixes #N` for each accepted issue, the evidence block, deferred items, and the AI disclosure checkbox.
+   - Body: summary, `fixes #N` for each accepted issue, the evidence block, the assumptions the agent made and any decision gate picks (omit when none), deferred items, and the AI disclosure checkbox.
    - If nothing was run in a tier, write "not run" and the reason. Do not hide it.
    - Assign the pull request to the acceptor: `gh pr edit <N> --add-assignee <github_account>`. If the account lacks permission to assign, report it and continue.
    - Confirm the link: `gh pr view <N> --json closingIssuesReferences --jq '.closingIssuesReferences[].number'` must list every accepted issue. If one is missing, fix the `fixes #N` line in the body with `gh pr edit`. Do not add a comment to the issue, because the closing reference already shows the pull request on the issue.
