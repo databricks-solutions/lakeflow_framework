@@ -36,6 +36,7 @@ You may run read-only commands to support a finding, for example `git diff`, `rg
 
 - **blocking**: a defect, a principle violation, a security issue, a style break that duplicates existing code, or a missing test for a behaviour change.
 - **nit**: a minor style or wording point with a clear fix.
+- **coupled**: a bug outside the requested scope that is a prerequisite for a correct fix, or that sits in the changed lines for a different cause. Do not mark it blocking. The orchestrator takes it to the scope gate.
 
 ## Output
 
@@ -47,7 +48,7 @@ Return only this structure:
 - Verdict: clean | blocking | nits-only
 
 ### Findings
-- [blocking|nit] <lens> `path:line` - <problem>. Fix: <suggested change>.
+- [blocking|nit|coupled] <lens> `path:line` - <problem>. Fix: <suggested change>. For coupled findings, add the type (prerequisite or same lines) and an include or separate recommendation.
 
 ### Tools run
 - `<command>`: <result or "not installed">

@@ -18,7 +18,11 @@ Implement an accepted issue. The issue must be accepted at Gate 1 before you sta
 
 ## Existing pull request
 
-If an open pull request already covers one of the linked issues, do not widen its scope to cover another issue. Report the overlap in the output and stop. One pull request can cover two issues only when the same change fixes both.
+If an open pull request already covers one of the linked issues, do not widen its scope to cover another issue. Report the overlap in the output and stop. One pull request can cover two issues only when the same change fixes both, or when a human approves a coupled bug at the scope gate (see `oss-sdlc`).
+
+## Coupled bugs found during the work
+
+If you find a bug that is a prerequisite for a correct fix, or that sits in the lines you are changing for a different cause, do not fix it silently and do not drop it. Stop at the scope gate in `oss-sdlc` with your recommendation. Bugs unrelated to the change are drafted as separate issues and left alone.
 
 ## Steps
 

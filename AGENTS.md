@@ -18,7 +18,7 @@ An issue is accepted when all of these hold:
 
 - The problem is stated with a concrete symptom or use case, and the bug template fields or feature template fields are filled in.
 - It passes the three principles above.
-- It is not a duplicate of an open issue. If several issues share a root cause, group them under one fix.
+- It is not a duplicate of an open issue. If several issues share a root cause, group them under one fix. A bug found during the work joins the same pull request only when it is coupled to the change and a human approves it at the scope gate.
 - It is safe to make public. Do not include unreleased or private-preview feature details unless they are approved for disclosure.
 
 ## Code standards
@@ -86,6 +86,7 @@ A sample end-to-end run needs a Databricks workspace. Contributors without one s
 Agents work in a gated pipeline. Procedures are in [`.agents/skills/oss-sdlc/SKILL.md`](.agents/skills/oss-sdlc/SKILL.md).
 
 - **Gate 1 (human): issue acceptance.** The agent stops after assessing an issue and waits for an explicit acceptance.
+- **Scope gate (human, only when triggered).** If implementation or the critic finds a bug coupled to the change, the agent stops and asks whether to include it in the same pull request or draft it as a separate issue. Coupled means a prerequisite for a correct fix, or the same lines changed for a different cause. Including it counts as Gate 1 acceptance of that issue. Unrelated findings are always drafted as separate issues.
 - **Gate 2 (human): pull request approval and merge.** The agent stops after the CI loop. A maintainer approves on GitHub. The issue acceptor squash merges, and that merge is their sign-off. The agent never merges.
 - All other stages run automatically: implementation, the critic review, the test gate, the version bump, and post-merge tagging, release, and docs verification.
 - **`supervised` mode.** If the request says `supervised`, the agent also stops for confirmation before branching, before the version bump, before release publication, and before posting any reporter comment.
