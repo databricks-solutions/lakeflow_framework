@@ -100,6 +100,7 @@ Personal values (the GitHub account that pushes and files, and the Databricks wo
 - **Read first.** At the start of a stage, read the file. If a key the stage needs is missing, ask for all the keys in that stage's group in one question. Validate each answer, then write it to the file. Never guess a value, and never write a placeholder.
 - **Permissions.** Create the directory with mode `700` and the file with mode `600`.
 - **Account check.** Before any push, pull request, issue, or release, confirm that `gh api user --jq .login` equals `github_account`. On a mismatch, stop and ask.
+- **Profile choice.** For `databricks_profile`, run the helper described in `lakeflow-sample-verify` and let the contributor pick from the listed names and URLs. Do not ask them to type a name, and never read the Databricks config file directly.
 - **Fixed sample environment.** `logical_env` is a fixed suffix for this contributor. Never generate one. Only one run at a time may use it.
 - **Groups.** `github_account` is needed by the pr, release, and issue stages. The `databricks_profile`, `catalog`, `schema_namespace`, `compute`, and `logical_env` keys form the sample group, needed only by sample end-to-end. If the contributor declines the sample group, record "sample end-to-end: not run".
 

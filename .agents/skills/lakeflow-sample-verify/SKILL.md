@@ -16,13 +16,18 @@ This skill needs the sample group of the agent settings (see [AGENTS.md](../../.
 
 ## Setup
 
-1. Read the sample group. Validate it before any deploy:
+1. Check the CLI and list the profiles. Run `bash .agents/skills/lakeflow-sample-verify/scripts/list_profiles.sh`.
+   - Exit 1: the Databricks CLI is not installed. Stop and tell the contributor to install it. The script prints the link. Do not install it yourself.
+   - Exit 2: there is no config file or no profile in it. Tell the contributor to run `databricks auth login --host <workspace-url> --profile <name>`, then run the script again.
+   - Exit 0: show the numbered list of profile names and URLs and ask the contributor to pick one. Use the question tool when it is available. If `databricks_profile` is already saved and appears in the list, ask only to confirm it. Save the choice as `databricks_profile`.
+   - Never read or print `~/.databrickscfg` yourself. The script prints names and URLs only.
+2. Read the sample group. Validate it before any deploy:
    - `compute` is `serverless`. The deploy scripts take it as `-c 1`. Reject any other value until a cluster option is supported.
    - `logical_env` matches `^_[a-z0-9_]+$`.
    - `databricks auth describe -p <profile>` succeeds. If it fails, stop and ask the human to re-authenticate. Do not invent credentials.
    - `databricks catalogs get <catalog> -p <profile>` succeeds.
-2. Derive the host and user from the profile, not from the settings file: `databricks auth describe -p <profile>` gives the host, and `databricks current-user me -p <profile>` gives the user.
-3. Confirm the values with the contributor only if they were just entered or changed.
+3. Derive the host and user from the profile, not from the settings file: `databricks auth describe -p <profile>` gives the host, and `databricks current-user me -p <profile>` gives the user.
+4. Confirm the values with the contributor only if they were just entered or changed.
 
 ## Hard gates
 
