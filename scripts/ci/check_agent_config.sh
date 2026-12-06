@@ -51,6 +51,20 @@ for dir in .agents/skills/*/; do
     || err "$dir/SKILL.md frontmatter name must be '$name'"
 done
 
+# 7. Personal settings never reach the repository. The real file lives outside the
+#    repo, and the tracked example documents its shape.
+[ -f .agents/agent.example.yml ] || err "missing .agents/agent.example.yml"
+if [ -n "$(git ls-files -- .cursor/local)" ]; then
+  err "tracked files under .cursor/local/ must not exist: $(git ls-files -- .cursor/local | tr '\n' ' ')"
+fi
+if [ -n "$(git ls-files | grep -E '(^|/)agent\.ya?ml$' || true)" ]; then
+  err "tracked agent.yml files are personal settings and must not be committed"
+fi
+# Skills and docs must read the settings from AGENTS.md, not the retired local file.
+if git grep -q -e 'cursor/local/factory' -- . ':!scripts/ci/check_agent_config.sh'; then
+  err "a tracked file still refers to .cursor/local/factory; use the agent settings in AGENTS.md"
+fi
+
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi

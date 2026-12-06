@@ -51,4 +51,4 @@ Stop and report to the human, rather than guessing, when:
 
 Each stage ends with a short summary: what was done, the artifacts (branch, paths, pull request URL, evidence), and the question for the next gate, if any.
 
-Never write secrets, workspace hosts, or profile names into any tracked file, comment, or pull request. Runtime configuration is read from `.cursor/local/factory.md` (gitignored) when it exists.
+Never write secrets, workspace hosts, or profile names into any tracked file, comment, or pull request. Personal settings are read from the user-level agent settings file, and missing values are asked for and saved there. See [AGENTS.md](../../../AGENTS.md#local-settings).

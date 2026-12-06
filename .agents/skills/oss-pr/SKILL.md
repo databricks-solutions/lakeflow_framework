@@ -27,7 +27,7 @@ Open the pull request. Requires a passing evidence block from `oss-verify`. Do n
    - Verify with `bash scripts/ci/check_version_bump.sh origin/main "$(git branch --show-current)"`. Run it again after every rebase. If CI reports that the base moved, rebase, re-bump, and push.
    - See [dev-git](../../../docs/source/contributors/dev-git.rst) for the policy.
 2. Commit. Use a conventional subject such as `fix(nodespec): qualify MV flow targetTable`. Add the trailer `Assisted-by: <tool> (<model>)` when AI assistance was used. Do not use `--no-verify`.
-3. Push with `git push -u origin <branch>`. Never push to `main`.
+3. Confirm that `gh api user --jq .login` equals `github_account` in the agent settings (see [AGENTS.md](../../../AGENTS.md#local-settings)). Then push with `git push -u origin <branch>`. Never push to `main`.
 4. Open the pull request with `gh pr create --base main --head <branch>`, using the title and body from [pull_request_template.md](../../../.github/pull_request_template.md):
    - Title: outcome focused, for example `fix: allow typed template parameter defaults`. When the pull request closes several issues, name the shared outcome, not the first symptom.
    - Body: summary, `fixes #N` for each accepted issue, the evidence block, deferred items, and the AI disclosure checkbox.

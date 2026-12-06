@@ -12,15 +12,35 @@ description: >-
 
 Prove a framework change on a Databricks workspace by redeploying the framework, then deploying and running the samples.
 
-This skill needs a workspace. Runtime configuration (profile, host, catalog, user, maintainer account) comes from `.cursor/local/factory.md`, which is gitignored. Start from [.cursor/local/factory.example.md](../../../.cursor/local/factory.example.md). If the file does not exist, stop and report "sample end-to-end: not run (no local workspace config)". Do not guess values, and do not write them into any tracked file.
+This skill needs the sample group of the agent settings (see [AGENTS.md](../../../AGENTS.md#local-settings)): `databricks_profile`, `catalog`, `schema_namespace`, `compute`, and `logical_env`. If the group is missing, ask for it and write it to the settings file. If the contributor declines, stop and report "sample end-to-end: not run (declined)".
+
+## Setup
+
+1. Read the sample group. Validate it before any deploy:
+   - `compute` is `serverless`. The deploy scripts take it as `-c 1`. Reject any other value until a cluster option is supported.
+   - `logical_env` matches `^_[a-z0-9_]+$`.
+   - `databricks auth describe -p <profile>` succeeds. If it fails, stop and ask the human to re-authenticate. Do not invent credentials.
+   - `databricks catalogs get <catalog> -p <profile>` succeeds.
+2. Derive the host and user from the profile, not from the settings file: `databricks auth describe -p <profile>` gives the host, and `databricks current-user me -p <profile>` gives the user.
+3. Confirm the values with the contributor only if they were just entered or changed.
 
 ## Hard gates
 
-- Confirm the profile, host, catalog, and `logical_env` suffix from the local config before deploying.
-- If the CLI profile is not valid, stop and ask the human to re-authenticate. Do not invent credentials.
-- Never destroy anything except the sample bundles and schemas created with this run's `logical_env` suffix.
+- The sample group is the only source of workspace values. Never write them into a tracked file.
+- Only one run may use a given `logical_env` at a time.
+- Destroy only the sample bundles under the configured `logical_env`, and only at step 2 of the stale-state ladder. Never use wildcards.
 - Leave sample files uncommitted unless the user asks to commit.
 - Use `BUNDLE_AUTO_APPROVE=1` only after the parameters are confirmed.
+
+## Stale-state ladder
+
+The `logical_env` is fixed, so each run reuses the previous run's environment. Use the first step that works.
+
+1. **Redeploy and full refresh (default).** Redeploy the framework and the samples, then run the jobs with a full refresh. This rebuilds the tables and keeps the schemas and pipelines.
+2. **Destroy and redeploy the sample bundles.** Only when step 1 fails with a bundle state error, a renamed resource, or a pipeline that cannot update. Destroy both sample bundles for this `logical_env`, then deploy again.
+3. **Drop schemas.** Only when step 2 fails. Name each schema explicitly as `{schema_namespace}_feature{logical_env}`, `{schema_namespace}_bronze{logical_env}`, `{schema_namespace}_silver{logical_env}`, or `{schema_namespace}_gold{logical_env}`, list them, and ask the contributor to confirm before dropping any.
+
+Record the step used in the stop output.
 
 ## Framework redeploy first
 
@@ -39,7 +59,7 @@ Use for runtime changes that affect many pipelines.
 cd samples
 BUNDLE_AUTO_APPROVE=1 ./deploy_and_test.sh \
   -u <user> -h <host> -p <profile> -c 1 -l <logical_env> \
-  --catalog <catalog> --schema_namespace lakeflow_samples \
+  --catalog <catalog> --schema_namespace <schema_namespace> \
   --runs 4
 ```
 
@@ -50,13 +70,15 @@ This deploys both sample bundles, runs the feature job, and runs the pattern job
 | feature | `{schema_namespace}_feature{logical_env}` |
 | pattern bronze, silver, gold | `{schema_namespace}_{bronze\|silver\|gold}{logical_env}` |
 
+For a refresh of an existing environment (step 1 of the ladder), run the jobs with a full refresh, for example `databricks bundle run feature_samples_run_job -t dev --profile <profile> --full-refresh-all`. Check that the flag applies to the job before you rely on it, and record the result in the evidence.
+
 ## Narrow proof
 
 Use when one template or pipeline is the subject of the change.
 
 1. Prove the behaviour locally first with unit tests.
 2. Redeploy the framework.
-3. Deploy only the feature samples: `./samples/deploy_feature_samples.sh -u <user> -h <host> -p <profile> -c 1 -l <logical_env> --catalog <catalog> --schema_namespace lakeflow_samples`
+3. Deploy only the feature samples: `./samples/deploy_feature_samples.sh -u <user> -h <host> -p <profile> -c 1 -l <logical_env> --catalog <catalog> --schema_namespace <schema_namespace>`
 4. Run one task from the feature job: `databricks bundle run feature_samples_run_job -t dev --profile <profile> --only <tasks>`
 5. Check the expected tables with SQL.
 
@@ -64,7 +86,7 @@ For a change to a pattern bundle only, deploy and run just that bundle:
 
 ```bash
 ./samples/deploy_pattern_samples.sh -u <user> -h <host> -p <profile> -c 1 -l <logical_env> \
-  --catalog <catalog> --schema_namespace lakeflow_samples
+  --catalog <catalog> --schema_namespace <schema_namespace>
 # then from samples/pattern_samples, with BUNDLE_VAR_bronze/silver/gold_schema set
 databricks bundle run pattern_samples_run_1_job -t dev --profile <profile>
 ```
@@ -84,11 +106,11 @@ Put the template under `samples/feature_samples/src/templates/` and the dataflow
 
 - Targets and schema-on-read sources accept both `.json` and `.ddl` schema files.
 - The feature samples include a DDL schema case (`ddl_schema_main.json` with `feature_ddl_schema.ddl`) that exercises target DDL.
-- Use a unique `logical_env` for each run, so a schema left behind by a broken DDL run cannot collide with the new one.
+- A schema left by a broken DDL run is handled by the stale-state ladder. Refresh first. Destroy only if the refresh fails.
 
 ## Compute
 
-Use serverless compute (`-c 1`) unless the local config says otherwise.
+Compute is serverless (`-c 1`). The `compute` setting is validated to that value in Setup.
 
 ## Bundle variables
 
@@ -103,6 +125,6 @@ The `deploy_*` scripts set `BUNDLE_VAR_*` values for deployment. A new shell nee
 - Feature job: <url> SUCCESS/FAIL
 - Pattern samples deploy: OK/FAIL
 - Pattern runs: 1..N SUCCESS/FAIL with URLs
-- Cleanup: destroyed run-scoped bundles and schemas | left in place (<reason>)
+- Stale-state step: 1 refresh | 2 destroy and redeploy | 3 drop schemas (<reason>)
 - Uncommitted: <paths>
 ```

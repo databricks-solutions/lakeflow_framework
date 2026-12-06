@@ -15,7 +15,7 @@ Runs after Gate 2. Tags the merged change, publishes the release, verifies the d
 ## Preconditions
 
 - The pull request is merged. Confirm with `gh pr view <N> --json state,mergedAt,mergeCommit,headRefName`.
-- The `gh` account in use has write access to the repository. Confirm with `gh repo view databricks-solutions/lakeflow_framework --json viewerPermission`. Use the maintainer account named in `.cursor/local/factory.md` when it exists. If the account is not a maintainer, stop and report.
+- The `gh` account matches `github_account` in the agent settings (see [AGENTS.md](../../../AGENTS.md#local-settings)). Ask for it if it is missing. Then confirm write access with `gh repo view databricks-solutions/lakeflow_framework --json viewerPermission`. If the account is not a maintainer, stop and report.
 
 ## Steps
 

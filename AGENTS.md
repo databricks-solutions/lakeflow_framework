@@ -91,6 +91,17 @@ Agents work in a gated pipeline. Procedures are in [`.agents/skills/pr-flow/SKIL
 - **`supervised` mode.** If the request says `supervised`, the agent also stops for confirmation before branching, before the version bump, before release publication, and before posting any reporter comment.
 - **Never automatic, in any mode:** merging pull requests, posting comments on public issues or pull requests without explicit instruction, destructive workspace actions (`destroy`, dropping schemas outside the run's own sample schemas), and pushing to `main`.
 
+## Local settings
+
+Personal values (the GitHub account that pushes and files, and the Databricks workspace used for sample runs) live outside the repository in `~/.config/lakeflow-framework/agent.yml`. Set `LAKEFLOW_AGENT_CONFIG` to use another path. The shape is in [agent.example.yml](.agents/agent.example.yml).
+
+- **Never** write these values into a tracked file, commit message, pull request, issue, or comment.
+- **Read first.** At the start of a stage, read the file. If a key the stage needs is missing, ask for all the keys in that stage's group in one question. Validate each answer, then write it to the file. Never guess a value, and never write a placeholder.
+- **Permissions.** Create the directory with mode `700` and the file with mode `600`.
+- **Account check.** Before any push, pull request, issue, or release, confirm that `gh api user --jq .login` equals `github_account`. On a mismatch, stop and ask.
+- **Fixed sample environment.** `logical_env` is a fixed suffix for this contributor. Never generate one. Only one run at a time may use it.
+- **Groups.** `github_account` is needed by the pr, release, and issue stages. The `databricks_profile`, `catalog`, `schema_namespace`, `compute`, and `logical_env` keys form the sample group, needed only by sample end-to-end. If the contributor declines the sample group, record "sample end-to-end: not run".
+
 ## AI assistance disclosure
 
 Every pull request states whether AI assistance was used, using the checkbox in the pull request template. Assisted commits carry the `Assisted-by` trailer. Disclosure does not lower the review bar. The human author is responsible for every change they submit.

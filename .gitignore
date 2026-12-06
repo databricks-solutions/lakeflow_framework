@@ -16,4 +16,5 @@ scratch/**
 # settings and local runtime config (workspace profiles, hosts) stay untracked.
 .claude/settings.local.json
 .cursor/local/*
-!.cursor/local/factory.example.md
+# Personal agent settings. The real file lives outside the repo; this is a backstop.
+agent.yml
