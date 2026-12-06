@@ -12,7 +12,7 @@ description: >-
 
 Prove a framework change on a Databricks workspace by redeploying the framework, then deploying and running the samples.
 
-This skill needs the sample group of the agent settings (see [AGENTS.md](../../../AGENTS.md#local-settings)): `databricks_profile`, `catalog`, `schema_namespace`, `compute`, and `logical_env`. If the group is missing, ask for it and write it to the settings file. If the contributor declines, stop and report "sample end-to-end: not run (declined)".
+This skill needs the sample group of the agent settings (see [AGENTS.md](../../../AGENTS.md#local-settings)): `databricks_profile`, `catalog`, `schema_namespace`, `compute`, and `logical_env`. When this skill runs inside the pipeline, the group was already collected and validated at the settings prerequisite in `oss-sdlc`, so read it and do not ask again. When it runs on its own and the group is missing, ask for it and write it to the settings file. If the contributor declines, stop and report "sample end-to-end: not run (declined)". Re-validate in Setup step 2 if a value may have changed since.
 
 ## Setup
 

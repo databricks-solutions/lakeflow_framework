@@ -20,7 +20,7 @@ Use `git diff --name-only origin/main` and `git status --short` (for untracked f
 | Always | Unit: `pytest tests/ -m "not integration and not spark" -q` |
 | `src/`, schemas, or `samples/` | Integration: `pytest tests/ -m integration -q`. Validate each affected bundle with `python scripts/validate_dataflows.py <path>` |
 | `docs/` | `bash scripts/ci/docs_spelling_check.sh` and `bash scripts/ci/docs_html_check.sh 19` |
-| Runtime behaviour in `src/lakeflow_framework/` | Sample end-to-end, when the sample group of the agent settings is present or the contributor agrees to set it up. Otherwise record "sample end-to-end: not run" |
+| Runtime behaviour in `src/lakeflow_framework/` | Sample end-to-end, when the sample group of the agent settings is present (collected at the settings prerequisite in `oss-sdlc`). If the contributor skipped it there, record "sample end-to-end: not run (declined)". Do not ask again in this stage |
 
 Install dependencies from the lockfiles in `requirements-dev.lock` (and `requirements-docs.lock` for docs) when the environment is not ready. If installation is not possible, report the tier as "not run" with the reason. Do not mark it passed.
 

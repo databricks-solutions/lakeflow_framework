@@ -17,6 +17,18 @@ Assess an issue. Do not change code, branches, or GitHub state.
 - An issue number or URL, `gh issue view <N> --repo databricks-solutions/lakeflow_framework --json title,body,labels,author,comments`
 - Or a plain description of a bug or feature, to draft as a new issue
 
+## Intake (no issue named)
+
+When the request does not name an issue, for example when you are asked to monitor the issues:
+
+1. List open issues: `gh issue list --repo databricks-solutions/lakeflow_framework --state open --json number,title,labels,author,createdAt --limit 50`.
+2. Drop issues that already have work in flight: an open pull request that references them, or a branch on `origin` named for them. Mention the dropped ones in one line.
+3. Tell the human how many issues are left, then show a table: number, title, labels, age, and a one-line first-pass verdict (accept, needs information, or decline, with the principle for a decline). Do the first pass at summary depth. For more than 10 issues, assess the 10 oldest and say how many were not assessed.
+4. Ask which one to accept. Use the question tool when it is available, with one option per issue and a "none" option. Accept only one issue per run unless the human names several that share a root cause.
+5. For the chosen issue, run the full steps below, show the assessment, and treat the human's choice as the Gate 1 acceptance only if the verdict is "accept". If the verdict is "needs information" or "decline", say so and ask for explicit confirmation before continuing.
+
+Do not start any other stage during intake.
+
 ## Steps
 
 1. Read the issue, including comments and linked pull requests.

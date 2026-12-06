@@ -86,6 +86,7 @@ A sample end-to-end run needs a Databricks workspace. Contributors without one s
 Agents work in a gated pipeline. Procedures are in [`.agents/skills/oss-sdlc/SKILL.md`](.agents/skills/oss-sdlc/SKILL.md).
 
 - **Gate 1 (human): issue acceptance.** The agent stops after assessing an issue and waits for an explicit acceptance.
+- **Settings prerequisite (not a gate).** Immediately after Gate 1, before any branch or change, the agent reads and validates the local settings and asks for any that are missing. See [Local settings](#local-settings).
 - **Scope gate (human, only when triggered).** If implementation or the critic finds a bug coupled to the change, the agent stops and asks whether to include it in the same pull request or draft it as a separate issue. Coupled means a prerequisite for a correct fix, or the same lines changed for a different cause. Including it counts as Gate 1 acceptance of that issue. Unrelated findings are always drafted as separate issues.
 - **Gate 2 (human): pull request approval and merge.** The agent stops after the CI loop. A maintainer approves on GitHub. The issue acceptor squash merges, and that merge is their sign-off. The agent never merges.
 - All other stages run automatically: implementation, the critic review, the test gate, the version bump, and post-merge tagging, release, and docs verification.
@@ -98,12 +99,12 @@ Agents work in a gated pipeline. Procedures are in [`.agents/skills/oss-sdlc/SKI
 Personal values (the GitHub account that pushes and files, and the Databricks workspace used for sample runs) live outside the repository in `~/.config/lakeflow-framework/agent.yml`. Set `LAKEFLOW_AGENT_CONFIG` to use another path. The shape is in [agent.example.yml](.agents/agent.example.yml).
 
 - **Never** write these values into a tracked file, commit message, pull request, issue, or comment.
-- **Read first.** At the start of a stage, read the file. If a key the stage needs is missing, ask for all the keys in that stage's group in one question. Validate each answer, then write it to the file. Never guess a value, and never write a placeholder.
+- **Prerequisite, not on demand.** The settings are collected and validated once, immediately after Gate 1 and before any branch or change (the settings prerequisite in `oss-sdlc`). Do not wait until a later stage needs a value. If the file or any key is missing or a placeholder, ask for every missing key, in both groups, in one question. Validate each answer, then write it to the file. Never guess a value, and never write a placeholder. Later stages read the file and do not ask again, unless a value has since become invalid.
 - **Permissions.** Create the directory with mode `700` and the file with mode `600`.
-- **Account check.** Before any push, pull request, issue, or release, confirm that `gh api user --jq .login` equals `github_account`. On a mismatch, stop and ask.
+- **Account check.** The prerequisite checks that `gh api user --jq .login` equals `github_account`. Check it again before any push, pull request, issue, or release, in case the account changed. On a mismatch, stop and ask.
 - **Profile choice.** For `databricks_profile`, run the helper described in `lakeflow-sample-verify` and let the contributor pick from the listed names and URLs. Do not ask them to type a name, and never read the Databricks config file directly.
 - **Fixed sample environment.** `logical_env` is a fixed suffix for this contributor. Never generate one. Only one run at a time may use it.
-- **Groups.** `github_account` is needed by the pr, release, and issue stages. The `databricks_profile`, `catalog`, `schema_namespace`, `compute`, and `logical_env` keys form the sample group, needed only by sample end-to-end. If the contributor declines the sample group, record "sample end-to-end: not run".
+- **Groups.** `github_account` is needed by the pr, release, and issue stages. The `databricks_profile`, `catalog`, `schema_namespace`, `compute`, and `logical_env` keys form the sample group, needed only by sample end-to-end. Both groups are asked for at the prerequisite. The contributor may skip the sample group, and then the run records "sample end-to-end: not run (declined)".
 
 ## AI assistance disclosure
 
