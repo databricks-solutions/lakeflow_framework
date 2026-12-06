@@ -76,7 +76,7 @@ A sample end-to-end run needs a Databricks workspace. Contributors without one s
 ## Branches, versioning, and commits
 
 - Branch from a fresh `origin/main`. Name branches `feature/<slug>` for new features, `fix/<slug>` for bug fixes, and `chore/<slug>` for CI, tooling, and housekeeping that nothing outside the repository consumes. A change to something consumed outside the repository (the framework package, the composite actions, or the scripts they run) is release-bound, so use `feature/` or `fix/` and bump `VERSION`.
-- Every release-bound pull request bumps `VERSION` manually using semver: `feature/*` bumps MINOR and resets FIX, `fix/*` bumps FIX. Until v1.0.0 nothing bumps the version automatically. See [dev-git](docs/source/contributors/dev-git.rst).
+- Every release-bound pull request bumps `VERSION` manually using semver: `feature/*` bumps MINOR and resets FIX, `fix/*` bumps FIX. CI checks the value with `scripts/ci/check_version_bump.sh`, and a workflow tags `main` after the merge. See [dev-git](docs/source/contributors/dev-git.rst).
 - Use conventional commit messages, for example `fix(nodespec): qualify MV flow targetTable`.
 - When an AI tool wrote or substantially edited a commit, add the trailer `Assisted-by: <tool> (<model>)`.
 - Squash merge to `main`. Never push directly to `main`. Never rewrite history on a branch that is already pushed unless the author asks.

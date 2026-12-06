@@ -24,6 +24,7 @@ Open the pull request. Requires a passing evidence block from `oss-verify`. Do n
    - Read `VERSION` on `origin/main` (`git show origin/main:VERSION`).
    - `feature/*`: bump MINOR and reset FIX to 0. `fix/*`: bump FIX. `chore/*` and docs-only changes that do not ship: leave `VERSION` unchanged.
    - Write the new value as `vMAJOR.MINOR.FIX` and stage `VERSION`.
+   - Verify with `bash scripts/ci/check_version_bump.sh origin/main "$(git branch --show-current)"`. Run it again after every rebase. If CI reports that the base moved, rebase, re-bump, and push.
    - See [dev-git](../../../docs/source/contributors/dev-git.rst) for the policy.
 2. Commit. Use a conventional subject such as `fix(nodespec): qualify MV flow targetTable`. Add the trailer `Assisted-by: <tool> (<model>)` when AI assistance was used. Do not use `--no-verify`.
 3. Push with `git push -u origin <branch>`. Never push to `main`.

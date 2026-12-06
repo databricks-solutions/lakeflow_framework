@@ -10,11 +10,6 @@ Fixes #
 - [ ] Feature (`feature/*`, MINOR bump in VERSION)
 - [ ] Chore, CI, tooling, or docs only (`chore/*`, no VERSION change)
 
-## Version
-
-- [ ] `VERSION` updated for this release-bound change
-- [ ] Not release-bound (state reason above)
-
 ## Test plan
 
 <!-- Paste the verification evidence block, or list the commands and results. Write "not run" with a reason for any tier you did not run. -->

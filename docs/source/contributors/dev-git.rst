@@ -73,10 +73,13 @@ Until **v1.0.0**, contributors **manually** update ``VERSION`` in the same pull 
 2. Apply the appropriate semver increment (see table above)
 3. Write the new value (for example ``v0.21.0``) to ``VERSION``
 4. Include that file change in your pull request
+5. Check it before you push: ``bash scripts/ci/check_version_bump.sh origin/main "$(git branch --show-current)"``
+
+The **Version bump check** job in CI runs the same script on every pull request. It expects a MINOR bump for ``feature/*``, a FIX bump for ``fix/*``, and no change for every other branch. If another pull request merges first, the check fails and reports the value to use: update your branch from ``main``, set ``VERSION`` to that value, and push again.
 
 .. note::
 
-   Version bumps are not automated. Merging a pull request does not change ``VERSION`` or create a tag. Every release-bound pull request must update ``VERSION`` explicitly. ``chore/*`` changes that do not ship a release leave ``VERSION`` unchanged.
+   Merging does not change ``VERSION``. After a merge that changes it, the **Tag release** workflow tags ``main`` with the new value and rebuilds the versioned docs for that tag. ``chore/*`` changes leave ``VERSION`` unchanged and create no tag.
 
 Hotfixes
 ========

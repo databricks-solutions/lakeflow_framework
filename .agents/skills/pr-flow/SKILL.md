@@ -28,7 +28,7 @@ Run the stages in order. Announce each stage name when you start it.
 4. **verify** (`oss-verify`): run the test tiers that match the diff. Failures go back to `oss-implement`, at most 2 times, then stop and report.
 5. **pr** (`oss-pr`): bump `VERSION` for release-bound changes, commit with the `Assisted-by` trailer, push, and open the pull request using the repository template. The verification evidence goes in the test plan.
    - **Gate 2 (human).** Stop. A maintainer reviews and squash merges on GitHub. Do not merge.
-6. **release** (`oss-release`): after the merge is confirmed, tag `vX.Y.Z` on `main`, publish the GitHub release, verify the `main-docs.yml` run is green, and output reporter comment drafts in chat only.
+6. **release** (`oss-release`): after the merge is confirmed, confirm the `tag-release.yml` workflow tagged `vX.Y.Z` on `main`, publish the GitHub release, verify the `main-docs.yml` run is green, and output reporter comment drafts in chat only.
 
 ## Gate modes
 
