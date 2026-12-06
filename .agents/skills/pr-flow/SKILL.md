@@ -26,7 +26,7 @@ Run the stages in order. Announce each stage name when you start it.
    - If the implementer disputes a blocking security finding, stop and ask the human. Do not continue.
    - Run the critic again after a fix. Stop after 2 critic rounds and report what remains.
 4. **verify** (`oss-verify`): run the test tiers that match the diff. Failures go back to `oss-implement`, at most 2 times, then stop and report.
-5. **pr** (`oss-pr`): bump `VERSION` for release-bound changes, commit with the `Assisted-by` trailer, push, and open the pull request using the repository template. The verification evidence goes in the test plan.
+5. **pr** (`oss-pr`): bump `VERSION` for release-bound changes, commit with the `Assisted-by` trailer, push, and open the pull request using the repository template. The verification evidence goes in the test plan. Then run the CI loop in `oss-pr`: wait for the checks, fix what you can reproduce locally, and push again, until the checks pass or a human decision is needed.
    - **Gate 2 (human).** Stop. A maintainer reviews and squash merges on GitHub. Do not merge.
 6. **release** (`oss-release`): after the merge is confirmed, confirm the `tag-release.yml` workflow tagged `vX.Y.Z` on `main`, publish the GitHub release, verify the `main-docs.yml` run is green, and output reporter comment drafts in chat only.
 
@@ -44,6 +44,8 @@ Stop and report to the human, rather than guessing, when:
 - The branch name already exists on `origin`, or the working tree has unrelated changes.
 - A blocking security finding is disputed.
 - Verification still fails after 2 fix rounds.
+- A CI check fails for a reason the CI loop classifies as human, or still fails after 3 CI fix rounds.
+- A review was given before a CI fix would need to be pushed. Stop and ask.
 - The `gh` account cannot push or open a pull request, or lacks maintainer rights for the release step.
 - The change needs a breaking change, a new dependency, or changes to a `CODEOWNERS` path. Those need maintainer coordination first.
 

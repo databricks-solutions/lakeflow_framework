@@ -33,7 +33,25 @@ Open the pull request. Requires a passing evidence block from `oss-verify`. Do n
    - Body: summary, `fixes #N` for each accepted issue, the evidence block, deferred items, and the AI disclosure checkbox.
    - If nothing was run in a tier, write "not run" and the reason. Do not hide it.
 5. To update an existing pull request, read it with `gh pr view <N> --json title,body,commits,url`. Rewrite the title and body from the template and the new evidence block, keeping the `fixes #N` lines and the disclosure checkbox. Apply with `gh pr edit <N> --title "<title>" --body-file <file>`. Gate 2 is the review, so no separate approval is needed before the edit.
-6. Report the pull request URL.
+6. Report the pull request URL, then run the CI loop below.
+
+## CI loop
+
+Run after the pull request is open, and again after each push. It stops at green, or at a human decision.
+
+1. **Wait.** Run `gh pr checks <N> --watch --interval 30` until every check has finished. If the checks have not finished after 45 minutes, stop and report.
+2. **Green.** If every check passed or was skipped, go to Gate 2.
+3. **Read the failures.** For each failed check, list the runs with `gh run list --branch <branch> --json databaseId,name,conclusion,headSha`, then read the failing log with `gh run view <run-id> --log-failed`. Record the job name and the first error line.
+4. **Classify each failure:**
+   - **Fix:** a test, lint, docs, sample or version-check failure that you can reproduce locally. Hand it to `oss-implement`, re-run the matching tier with `oss-verify`, commit with the `Assisted-by` trailer, and push to the same branch.
+   - **Rebase:** the version-check job reports that `origin/main` moved. Rebase on `origin/main`, run `scripts/ci/check_version_bump.sh` again, re-bump `VERSION`, and push.
+   - **Human:** the failure needs something you cannot change. Examples: JFrog or OIDC sign-in, a runner group, a missing secret, a permission error, a GitHub outage, a change under `.github/workflows/` or another CODEOWNERS path, a failure that does not reproduce locally after one attempt, or a disputed expected behaviour. Stop and report the run URL.
+5. **Before any push.** Read `gh pr view <N> --json reviewDecision`. If it is `APPROVED`, or any human review exists, stop and ask. A push dismisses stale reviews.
+6. **Limit.** Allow at most 3 fix rounds. After that, stop and report the failing run URL.
+7. **Fork pull requests.** The JFrog-backed checks skip for fork pull requests, so there is no CI signal to act on. Report "CI not run (fork)" and stop.
+8. **Record.** Update the pull request body with the final check status and run URL, using `gh pr edit <N> --body-file <file>`.
+
+Never push to `main`, and never force push.
 
 ## Gate 2 (human)
 
@@ -50,5 +68,6 @@ After the merge, the next stage is `oss-release`.
 - VERSION: <old> to <new> | unchanged (<reason>)
 - Commit: <sha> with Assisted-by trailer
 - Evidence: <summary of tiers>
+- CI: all passing | fixed in <N> rounds | needs human (<run URL>) | not run (fork)
 - Gate 2 (human): review and squash merge on GitHub.
 ```
