@@ -12,20 +12,20 @@ err() {
 }
 
 # 1. Shared standards, procedure, and PR template exist.
-for f in AGENTS.md .agents/skills/pr-flow/SKILL.md .github/pull_request_template.md; do
+for f in AGENTS.md .agents/skills/oss-sdlc/SKILL.md .github/pull_request_template.md; do
   [ -f "$f" ] || err "missing $f"
 done
 
 # 2. Claude Code reads CLAUDE.md and ignores AGENTS.md, so CLAUDE.md must import it.
 grep -qx '@AGENTS.md' CLAUDE.md || err "CLAUDE.md must contain the line '@AGENTS.md'"
 
-# 3. Orchestrator wrappers delegate to pr-flow and stay thin.
-for f in .cursor/agents/oss-factory.md .claude/agents/oss-factory.md; do
+# 3. Orchestrator wrappers delegate to oss-sdlc and stay thin.
+for f in .cursor/agents/oss-sdlc.md .claude/agents/oss-sdlc.md; do
   if [ ! -f "$f" ]; then
     err "missing $f"
     continue
   fi
-  grep -q 'pr-flow/SKILL.md' "$f" || err "$f must reference .agents/skills/pr-flow/SKILL.md"
+  grep -q 'oss-sdlc/SKILL.md' "$f" || err "$f must reference .agents/skills/oss-sdlc/SKILL.md"
   lines=$(wc -l < "$f")
   [ "$lines" -le 25 ] || err "$f has $lines lines; wrappers must stay thin (25 or fewer)"
 done
@@ -41,7 +41,7 @@ done
 
 # 5. Tool skill directories resolve to the shared skills.
 for link in .cursor/skills .claude/skills; do
-  [ -f "$link/pr-flow/SKILL.md" ] || err "$link does not resolve to .agents/skills"
+  [ -f "$link/oss-sdlc/SKILL.md" ] || err "$link does not resolve to .agents/skills"
 done
 
 # 6. Each shared skill's frontmatter name matches its directory.

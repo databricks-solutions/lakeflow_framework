@@ -1,8 +1,8 @@
 ---
-name: pr-flow
+name: oss-sdlc
 description: >-
-  Runs the Lakeflow Framework contribution pipeline from an issue to a merged
-  pull request and post-merge release, with two human gates (issue acceptance
+  Orchestrates the Lakeflow Framework software delivery lifecycle, from an issue to a
+  merged pull request and post-merge release, with two human gates (issue acceptance
   and pull request approval). Use when the user asks to work an issue, fix a
   bug, implement a feature request, or run the factory, or names an issue or
   change request to take through the pipeline.
