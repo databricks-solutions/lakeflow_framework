@@ -33,7 +33,10 @@ Run the stages in order. Announce each stage name when you start it.
    - Blocking findings go back to `oss-implement`. Trivial nits are fixed. Other nits go to deferred items. Coupled findings go to the scope gate.
    - If the implementer disputes a blocking security finding, stop and ask the human. Do not continue.
    - Run the critic again after a fix. Stop after 2 critic rounds and report what remains.
+   - The critic runs before any test tier that uses a sample environment, including sample end-to-end. Do not start a sample run on code the critic has not reviewed.
 5. **verify** (`oss-verify`): run the test tiers that match the diff. Failures go back to `oss-implement`, at most 2 times, then stop and report.
+   - Any change made to fix a verify failure, or after a sample run, goes back through the critic before the tests run again.
+   - The final sample end-to-end runs only after the critic has passed the final code. A sample run made before the critic is a preliminary run, and its result does not replace the final one.
 6. **pr** (`oss-pr`): bump `VERSION` for release-bound changes, commit with the `Assisted-by` trailer, push, and open the pull request using the repository template. The verification evidence goes in the test plan. Then run the CI loop in `oss-pr`: wait for the checks, fix what you can reproduce locally, and push again, until the checks pass or a human decision is needed.
    - **Gate 2 (human).** Stop. A maintainer approves on GitHub, and the issue acceptor squash merges. The merge is the acceptor's sign-off. Do not merge.
 7. **release** (`oss-release`): after the merge is confirmed, confirm the `tag-release.yml` workflow tagged `vX.Y.Z` on `main`, publish the GitHub release, verify the `main-docs.yml` run is green, and output reporter comment drafts in chat only.
