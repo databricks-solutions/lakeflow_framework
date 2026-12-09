@@ -22,6 +22,8 @@ The project uses **trunk-based development** on ``main``. There is no long-lived
      - New features or larger changes
    * - ``fix/*``
      - Bug fixes and hotfixes
+   * - ``chore/*``
+     - CI, tooling, and repository housekeeping that does not ship a release
 
 Branch naming
 =============
@@ -71,10 +73,13 @@ Until **v1.0.0**, contributors **manually** update ``VERSION`` in the same pull 
 2. Apply the appropriate semver increment (see table above)
 3. Write the new value (for example ``v0.21.0``) to ``VERSION``
 4. Include that file change in your pull request
+5. Check it before you push: ``bash scripts/ci/check_version_bump.sh origin/main "$(git branch --show-current)"``
+
+The **Version bump check** job in CI runs the same script on every pull request. It expects a MINOR bump for ``feature/*``, a FIX bump for ``fix/*``, and no change for every other branch. If another pull request merges first, the check fails and reports the value to use: update your branch from ``main``, set ``VERSION`` to that value, and push again.
 
 .. note::
 
-   **Planned for v1.0.0:** version bumps will be automated from branch names on merge to ``main``, and manual ``VERSION`` edits in pull requests will no longer be required. Until then, every release-bound PR must update ``VERSION`` explicitly.
+   Merging does not change ``VERSION``. After a merge that changes it, a maintainer (or the ``oss-release`` agent) tags ``main`` with the new value, which triggers ``main-docs.yml`` to rebuild the versioned docs for that tag. ``chore/*`` changes leave ``VERSION`` unchanged and create no tag.
 
 Hotfixes
 ========

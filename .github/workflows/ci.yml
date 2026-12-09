@@ -11,6 +11,7 @@
 # | docs-spelling     | docs/** changed (same-repo)           |
 # | docs-html         | docs/** changed (same-repo)           |
 # | validate-samples  | samples/** changed (same-repo)        |
+# | version-check     | Same-repo PR (VERSION bump policy)    |
 #
 # Fork pull_request jobs cannot mint this repository's OIDC token, so every
 # JFrog-backed job is skipped when head.repo is not this repository. Push to
@@ -90,6 +91,19 @@ jobs:
       - name: Run pytest
         run: |
           pytest tests/ -m "not integration and not spark" -q
+
+  agent-config:
+    name: Agent config consistency
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on:
+      group: databricks-solutions-protected-runner-group
+      labels: linux-ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Check agent wrappers
+        run: bash scripts/ci/check_agent_config.sh
 
   docs-spelling:
     name: Docs spelling
@@ -179,3 +193,21 @@ jobs:
 
       - name: Validate sample dataflows
         run: python scripts/validate_dataflows.py samples/
+
+  version-check:
+    name: Version bump check
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on:
+      group: databricks-solutions-protected-runner-group
+      labels: linux-ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Check VERSION against the base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          bash scripts/ci/check_version_bump.sh "origin/${BASE_REF}" "${HEAD_REF}"

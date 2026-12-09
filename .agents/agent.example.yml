@@ -1,0 +1,15 @@
+# Lakeflow Framework agent settings. Copy to ~/.config/lakeflow-framework/agent.yml
+# or let the agent ask for the values and write the file. Never commit the real file.
+# See AGENTS.md, "Local settings".
+#
+# Values shown as <...> are placeholders. The agent rejects them.
+
+# Pr, release, and issue stages. Must match `gh api user --jq .login`.
+github_account: <your-gh-login>
+
+# Sample group: needed only for sample end-to-end.
+databricks_profile: <profile name in ~/.databrickscfg>
+catalog: <catalog the samples deploy into>
+schema_namespace: <schema prefix, for example lakeflow_samples>
+compute: serverless            # the only value supported today (-c 1)
+logical_env: <_suffix>         # fixed per contributor, for example _agent_erik; must match ^_[a-z0-9_]+$
