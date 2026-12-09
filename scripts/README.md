@@ -43,7 +43,7 @@ python scripts/validate_dataflows.py -v
 **Requirements:**
 - Python 3.9+
 - `jsonschema` package (install with: `pip install jsonschema`)
-- `pyyaml` package (install with: `pip install pyyaml`)
+- `pyyaml` package, only when validating `*_main.yaml` or `*_main.yml` files (install with: `pip install pyyaml`)
 
 **Exit codes:**
 - `0`: All validations passed

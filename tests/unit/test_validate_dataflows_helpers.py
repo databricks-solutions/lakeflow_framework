@@ -10,7 +10,6 @@ import sys
 from pathlib import Path
 
 import pytest
-import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT_PATH = PROJECT_ROOT / "scripts" / "validate_dataflows.py"
@@ -159,8 +158,35 @@ class TestLoadSpecFile:
     def test_rejects_python_object_tags(self, tmp_path):
         f = tmp_path / "evil_main.yaml"
         f.write_text("data_flow_id: !!python/object/apply:os.system ['echo hi']\n")
-        with pytest.raises(yaml.YAMLError):
+        with pytest.raises(ValueError, match="Invalid YAML"):
             vd.load_spec_file(f)
+
+    def test_json_validation_works_without_pyyaml_installed(self, tmp_path, monkeypatch):
+        # Load a fresh copy of the script with yaml unavailable. A module-level
+        # `import yaml` would make exec_module exit here, so this test guards that.
+        monkeypatch.setitem(sys.modules, "yaml", None)
+        spec = importlib.util.spec_from_file_location("validate_dataflows_no_yaml", SCRIPT_PATH)
+        fresh = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fresh)
+
+        f = tmp_path / "customer_main.json"
+        f.write_text('{"dataFlowId": "customer"}')
+        assert fresh.load_spec_file(f) == {"dataFlowId": "customer"}
+
+        broken = tmp_path / "broken_main.json"
+        broken.write_text("{")
+        is_valid, messages, _ = fresh.validate_file(
+            broken, fresh.get_schema_path(PROJECT_ROOT, fresh.SPEC_FORM_EXPANDED))
+        assert not is_valid
+        assert messages[0].startswith("Invalid JSON")
+
+    def test_yaml_spec_without_pyyaml_reports_install_hint(self, tmp_path, monkeypatch):
+        monkeypatch.setitem(sys.modules, "yaml", None)
+        f = tmp_path / "customer_main.yaml"
+        f.write_text("data_flow_id: customer\n")
+        is_valid, messages, _ = vd.validate_file(f, vd.get_schema_path(PROJECT_ROOT, vd.SPEC_FORM_EXPANDED))
+        assert not is_valid
+        assert "pip install pyyaml" in messages[0]
 
 
 class TestValidateFileYaml:
@@ -203,7 +229,7 @@ class TestValidateFileYaml:
         f.write_text("data_flow_id: [unclosed\n")
         is_valid, messages, _ = vd.validate_file(f, self.SCHEMA_PATH)
         assert not is_valid
-        assert messages[0].startswith("Invalid YAML")
+        assert messages[0].startswith("Error: Invalid YAML")
 
     @pytest.mark.parametrize("content", ["", "- a\n- b\n"])
     def test_empty_or_non_mapping_yaml_reports_error_with_mapping_enabled(self, tmp_path, content):

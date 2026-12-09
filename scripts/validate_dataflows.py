@@ -44,12 +44,6 @@ except ImportError:
     print("Error: jsonschema package not found. Install it with: pip install jsonschema")
     sys.exit(1)
 
-try:
-    import yaml
-except ImportError:
-    print("Error: pyyaml package not found. Install it with: pip install pyyaml")
-    sys.exit(1)
-
 # Dataflow spec file names the validator discovers, in JSON and YAML.
 DATAFLOW_SPEC_SUFFIXES = ("_main.json", "_main.yaml", "_main.yml")
 
@@ -308,7 +302,16 @@ def load_spec_file(file_path: Path) -> Dict:
     """Load a dataflow spec from JSON or YAML. YAML is parsed with safe_load only."""
     with open(file_path, encoding="utf-8") as f:
         if file_path.suffix in (".yaml", ".yml"):
-            data = yaml.safe_load(f)
+            # Import PyYAML here so JSON-only users do not need it installed.
+            try:
+                import yaml
+            except ImportError as e:
+                raise ValueError(
+                    "PyYAML is required to validate YAML specs. Install it with: pip install pyyaml") from e
+            try:
+                data = yaml.safe_load(f)
+            except yaml.YAMLError as e:
+                raise ValueError(f"Invalid YAML: {e}") from e
             if not isinstance(data, dict):
                 raise ValueError(f"YAML spec must be a mapping, found {type(data).__name__}")
             return data
@@ -425,8 +428,6 @@ def validate_file(file_path: Path, schema_path: Path, apply_mapping: bool = Fals
         return False, [f"File not found: {e}"], version_applied
     except json.JSONDecodeError as e:
         return False, [f"Invalid JSON: {e}"], version_applied
-    except yaml.YAMLError as e:
-        return False, [f"Invalid YAML: {e}"], version_applied
     except Exception as e:
         return False, [f"Error: {e}"], version_applied
 
