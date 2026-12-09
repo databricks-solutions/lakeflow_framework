@@ -21,8 +21,8 @@ Runs after Gate 2. Tags the merged change, publishes the release, verifies the d
 
 1. Update the local `main`: `git fetch origin main && git switch main && git merge --ff-only origin/main`. Do not reset or rewrite branches.
 2. Confirm `VERSION` on `main` matches the merged pull request. If the change was release-bound and `VERSION` is not the new value, stop and report.
-3. Confirm the tag exists: `git ls-remote --tags origin vX.Y.Z`. The `tag-release.yml` workflow creates it when a merge changes `VERSION`, so do not tag by hand. There is no tag for `chore/*` changes that do not ship. If the tag is missing after a few minutes, check the `tag-release.yml` run and report it.
-4. Verify the docs build. The tag workflow starts `main-docs.yml` for the tag. Poll `gh run list --workflow main-docs.yml --limit 3 --json databaseId,headBranch,event,status,conclusion` until the run for the tag completes. It takes about 5 minutes. If it fails, stop and report the run URL.
+3. Cut and push the tag for release-bound changes: check first with `git ls-remote --tags origin refs/tags/vX.Y.Z`. If the tag does not exist, create and push it from `main`: `git tag vX.Y.Z && git push origin refs/tags/vX.Y.Z`. Do not tag `chore/*` changes that do not ship.
+4. Verify the docs build. Pushing the `vX.Y.Z` tag starts `main-docs.yml` automatically. Poll `gh run list --workflow main-docs.yml --limit 3 --json databaseId,headBranch,event,status,conclusion` until the run for the tag completes. It takes about 5 minutes. If it fails, stop and report the run URL.
 5. Publish the GitHub release: `gh release create vX.Y.Z --verify-tag --notes-file <file>`. Follow the repository style, using the previous release as a reference: `gh release view <previous> --json body`.
 
    Release notes use these sections:
@@ -67,7 +67,7 @@ Keep comments short. Do not include internal process details.
 
 ```markdown
 ## Release result
-- Tag: vX.Y.Z at <sha> (created by tag-release.yml)
+- Tag: vX.Y.Z at <sha> (pushed to origin)
 - Docs (main-docs.yml): success | failure (<run URL>)
 - GitHub release: <url>
 - Reporter drafts: below (not posted)

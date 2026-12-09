@@ -79,7 +79,7 @@ The **Version bump check** job in CI runs the same script on every pull request.
 
 .. note::
 
-   Merging does not change ``VERSION``. After a merge that changes it, the **Tag release** workflow tags ``main`` with the new value and rebuilds the versioned docs for that tag. ``chore/*`` changes leave ``VERSION`` unchanged and create no tag.
+   Merging does not change ``VERSION``. After a merge that changes it, a maintainer (or the ``oss-release`` agent) tags ``main`` with the new value, which triggers ``main-docs.yml`` to rebuild the versioned docs for that tag. ``chore/*`` changes leave ``VERSION`` unchanged and create no tag.
 
 Hotfixes
 ========
