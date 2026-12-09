@@ -74,7 +74,7 @@ Accept #N to continue to implementation? Reply "accept #N" to continue, with ans
 
 ## Drafting a new issue
 
-Use the matching template: [bug.yml](../../../.github/ISSUE_TEMPLATE/bug.yml) or [feature.yml](../../../.github/ISSUE_TEMPLATE/feature.yml). Fill every required field. Show the draft in chat. Create it with `gh issue create` only when the user asks to file it. Add `--assignee <github_account>` when the user files it to work on it themselves, and leave it unassigned when it is filed for triage.
+Use the matching template: [bug.yml](../../../.github/ISSUE_TEMPLATE/bug.yml) or [feature.yml](../../../.github/ISSUE_TEMPLATE/feature.yml). Fill every required field. Show the draft in chat for a human operator to qualify first. Never auto-open an issue, including bugs discovered during implementation, review, or verification. Create it with `gh issue create` only after the human qualifies it and explicitly asks to file it. Add `--assignee <github_account>` when the user files it to work on it themselves, and leave it unassigned when it is filed for triage.
 
 ## Gate behaviour
 
