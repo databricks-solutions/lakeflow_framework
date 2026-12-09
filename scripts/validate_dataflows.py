@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Validate dataflow JSON files against their schemas.
+Validate dataflow JSON and YAML files against their schemas.
 
-This script recursively searches for dataflow specification files (*_main.json)
-and validates them against the project's JSON schemas.
+This script recursively searches for dataflow specification files (*_main.json,
+*_main.yaml, and *_main.yml) and validates them against the project's JSON schemas.
 
 Usage:
     python scripts/validate_dataflows.py                           # Validate all dataflow files (with version mapping)
@@ -44,6 +44,15 @@ except ImportError:
     print("Error: jsonschema package not found. Install it with: pip install jsonschema")
     sys.exit(1)
 
+try:
+    import yaml
+except ImportError:
+    print("Error: pyyaml package not found. Install it with: pip install pyyaml")
+    sys.exit(1)
+
+# Dataflow spec file names the validator discovers, in JSON and YAML.
+DATAFLOW_SPEC_SUFFIXES = ("_main.json", "_main.yaml", "_main.yml")
+
 # ANSI color codes
 GREEN = '\033[92m'
 RED = '\033[91m'
@@ -68,11 +77,11 @@ def find_project_root() -> Path:
 
 def find_dataflow_files(search_path: Path) -> List[Path]:
     """
-    Find all dataflow *_main.json files recursively.
+    Find all dataflow *_main.json, *_main.yaml, and *_main.yml files recursively.
 
     Matches both layouts:
-    - **/dataflows/**/dataflowspec/*_main.json (upstream samples)
-    - **/dataflows/*_main.json               (flat layout used by template-form
+    - **/dataflows/**/dataflowspec/*_main.* (upstream samples)
+    - **/dataflows/*_main.*                  (flat layout used by template-form
       consumers that keep one file per dataflow type at the top of dataflows/)
 
     Args:
@@ -82,15 +91,15 @@ def find_dataflow_files(search_path: Path) -> List[Path]:
         List of Path objects for dataflow files
     """
     if search_path.is_file():
-        if search_path.name.endswith("_main.json"):
+        if search_path.name.endswith(DATAFLOW_SPEC_SUFFIXES):
             return [search_path]
         else:
             return []
 
-    # Find every *_main.json under the search root, then keep the ones that
+    # Find every dataflow spec under the search root, then keep the ones that
     # are under (or in) a "dataflows" directory — so the search works whether
     # the caller points at a project root or at the dataflows dir itself.
-    candidates = list(search_path.rglob("*_main.json"))
+    candidates = [path for suffix in DATAFLOW_SPEC_SUFFIXES for path in search_path.rglob(f"*{suffix}")]
     is_dataflows_root = (search_path.name == "dataflows")
     return sorted({
         p for p in candidates
@@ -295,6 +304,17 @@ def apply_dataflow_spec_mapping(data: Dict, mapping: Dict) -> Dict:
     return transformed
 
 
+def load_spec_file(file_path: Path) -> Dict:
+    """Load a dataflow spec from JSON or YAML. YAML is parsed with safe_load only."""
+    with open(file_path, encoding="utf-8") as f:
+        if file_path.suffix in (".yaml", ".yml"):
+            data = yaml.safe_load(f)
+            if not isinstance(data, dict):
+                raise ValueError(f"YAML spec must be a mapping, found {type(data).__name__}")
+            return data
+        return json.load(f)
+
+
 def validate_file(file_path: Path, schema_path: Path, apply_mapping: bool = False, 
                   project_root: Optional[Path] = None) -> Tuple[bool, List[str], Optional[str]]:
     """
@@ -312,8 +332,7 @@ def validate_file(file_path: Path, schema_path: Path, apply_mapping: bool = Fals
     version_applied = None
     
     try:
-        with open(file_path) as f:
-            data = json.load(f)
+        data = load_spec_file(file_path)
         
         # Apply version mapping if requested
         if apply_mapping and project_root:
@@ -406,13 +425,15 @@ def validate_file(file_path: Path, schema_path: Path, apply_mapping: bool = Fals
         return False, [f"File not found: {e}"], version_applied
     except json.JSONDecodeError as e:
         return False, [f"Invalid JSON: {e}"], version_applied
+    except yaml.YAMLError as e:
+        return False, [f"Invalid YAML: {e}"], version_applied
     except Exception as e:
         return False, [f"Error: {e}"], version_applied
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Validate dataflow JSON files against schemas",
+        description="Validate dataflow JSON and YAML files against schemas",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -492,8 +513,7 @@ Examples:
         # Falls through to expanded-form validation on read errors so the file
         # still gets a clear error from validate_file().
         try:
-            with open(file_path) as f:
-                spec_form = detect_spec_form(json.load(f))
+            spec_form = detect_spec_form(load_spec_file(file_path))
         except Exception:
             spec_form = SPEC_FORM_EXPANDED
         schema_path = get_schema_path(project_root, spec_form)
