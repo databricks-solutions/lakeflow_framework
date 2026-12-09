@@ -70,7 +70,7 @@ A sample end-to-end run needs a Databricks workspace. Standard runs execute `fea
 
 - No em dashes and no `->` arrows in prose.
 - Do not include unnecessary PR or issue numbers in prose. Use `fixes #N` in pull request bodies to close issues.
-- Release notes use these sections: `Summary`, `What's new or fixed`, `Upgrade notes`. Upgrade notes say who is affected and who is not.
+- Release notes use these sections: `Summary`, `What's new or fixed`, `Upgrade notes`, and `Contributors` (at the bottom, listing the contributor, reviewer, and an AI assistance notice when AI was used). Upgrade notes say who is affected and who is not.
 - Reporter replies thank the author, state the root cause and the fix version, give retest steps, and say to reopen if anything still fails. They do not contain internal process details.
 - Documentation changes are reviewed like code. Keep them short and accurate.
 

@@ -25,11 +25,11 @@ Runs after Gate 2. Tags the merged change, publishes the release, verifies the d
 4. Verify the docs build. Pushing the `vX.Y.Z` tag starts `main-docs.yml` automatically. Poll `gh run list --workflow main-docs.yml --limit 3 --json databaseId,headBranch,event,status,conclusion` until the run for the tag completes. It takes about 5 minutes. If it fails, stop and report the run URL.
 5. Publish the GitHub release: `gh release create vX.Y.Z --verify-tag --notes-file <file>`. Follow the repository style, using the previous release as a reference: `gh release view <previous> --json body`.
 
-   Release notes use these sections:
+   Release notes use these sections, in this order:
    - `Summary`: what changed and who is affected.
-   - `Credits`: the contributor (the issue acceptor who opened the pull request) and the reviewer (the maintainer who approved it).
-   - `What's new or fixed`: grouped by area, with issue references.
+   - `What's new or fixed`: grouped by area, with issue and pull request references.
    - `Upgrade notes`: **Unaffected users:** no action. **Affected users:** what to change or retest.
+   - `Contributors` (at the bottom): contributor (the issue acceptor who opened the pull request), reviewer (the maintainer who approved it), and, when AI assistance was used, a short note that AI assistance was used and all changes were reviewed and approved by maintainers.
 
 6. Draft reporter comments in chat only. Follow the templates below. Do not post them.
 
