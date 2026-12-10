@@ -229,6 +229,72 @@ class TestNodespecMaterializedView:
         assert flows[0]["flowDetails"]["targetTable"] == "my_database.my_table"
 
 
+class TestNodespecMultipleMaterializedViews:
+    """Issue #185: MV targets sharing source or transformation views define each
+    view once per pipeline, while each MV keeps its own target and flow."""
+
+    @staticmethod
+    def _mv(table, source, **config):
+        return TestNodespecChainedTransformations._target(table, source, table_type="mv", **config)
+
+    @staticmethod
+    def _flows(specs):
+        return [next(iter(s["flowGroups"][0]["flows"].values())) for s in specs]
+
+    def test_mvs_on_same_source_define_view_once(self, pipeline_context):
+        specs = NodespecSpecTransformer().transform(_spec(
+            _source(),
+            self._mv("mv_a", "v_source_customer", database="gold"),
+            self._mv("mv_b", "v_source_customer", database="gold"),
+        ))
+        assert len(specs) == 2
+        assert TestNodespecChainedTransformations._flow_views(specs) == ["v_source_customer"]
+        first, second = self._flows(specs)
+        assert first["views"]["v_source_customer"]["mode"] == "batch"
+        assert "views" not in second
+        assert [s["targetDetails"]["sourceView"] for s in specs] == ["v_source_customer"] * 2
+        assert [f["flowDetails"]["targetTable"] for f in (first, second)] == ["gold.mv_a", "gold.mv_b"]
+
+    def test_mvs_on_transformations_share_source_views(self, pipeline_context):
+        sql = TestNodespecChainedTransformations._sql
+        specs = NodespecSpecTransformer().transform(_spec(
+            _source(),
+            _source(name="v_src2", table="orders"),
+            sql("v_a", "SELECT * FROM v_source_customer"),
+            sql("v_b", "SELECT * FROM v_src2"),
+            self._mv("mv_a", "v_a"),
+            self._mv("mv_b", "v_b"),
+        ))
+        defined = TestNodespecChainedTransformations._flow_views(specs)
+        assert sorted(defined) == sorted(set(defined))
+        assert set(defined) == {"v_a", "v_b", "v_source_customer", "v_src2"}
+        first, second = self._flows(specs)
+        assert set(second["views"]) == {"v_b"}
+        assert all(v["mode"] == "batch" for f in (first, second) for v in f["views"].values())
+        assert [s["targetDetails"]["sourceView"] for s in specs] == ["v_a", "v_b"]
+
+    @pytest.mark.parametrize("first_mode, second_mode, warns", [
+        (None, "flag", True),
+        ("flag", None, True),
+        ("flag", "flag", False),
+        (None, None, False),
+        (None, "off", False),
+        (None, "table", False),
+    ])
+    def test_shared_view_warns_only_on_quarantine_mismatch(self, pipeline_context, caplog,
+                                                          first_mode, second_mode, warns):
+        def dq(mode):
+            return {"data_quality": {"quarantine": {"mode": mode}}} if mode else {}
+
+        with caplog.at_level("WARNING"):
+            NodespecSpecTransformer().transform(_spec(
+                _source(),
+                self._mv("mv_a", "v_source_customer", **dq(first_mode)),
+                self._mv("mv_b", "v_source_customer", **dq(second_mode)),
+            ))
+        assert any("shares view 'v_source_customer'" in r.getMessage() for r in caplog.records) == warns
+
+
 class TestNodespecChainedTransformations:
     """A transformation can read another transformation's view. SDP builds the
     DAG from the view names in each SQL statement, so every enabled
