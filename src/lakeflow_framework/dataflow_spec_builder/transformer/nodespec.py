@@ -19,7 +19,7 @@ from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple, Set, Union
 
 import lakeflow_framework.utility as utility
-from lakeflow_framework.dataflow.enums import FlowType, Mode, TableType, TargetType
+from lakeflow_framework.dataflow.enums import FlowType, Mode, QuarantineMode, TableType, TargetType
 
 from .base import BaseSpecTransformer
 
@@ -134,8 +134,9 @@ class NodespecSpecTransformer(BaseSpecTransformer):
             self.internal = self._internal_sources(sources, st)
             spec_target, others = self._select_spec_target(st, sources, nodes)
             specs.append(self._streaming_spec(spec_data, spec_target, others))
+        mv_registered: Dict[str, Optional[str]] = {}  # view -> quarantine mode that shapes it
         for target in mv:
-            specs.append(self._mv_spec(spec_data, target, sources))
+            specs.append(self._mv_spec(spec_data, target, sources, mv_registered))
 
         if not specs:
             raise ValueError("Nodespec spec must contain at least one target node")
@@ -428,7 +429,8 @@ class NodespecSpecTransformer(BaseSpecTransformer):
 
     # -- materialized views --
 
-    def _mv_spec(self, spec_data: Dict, target: Dict, sources: List[Dict]) -> Dict:
+    def _mv_spec(
+            self, spec_data: Dict, target: Dict, sources: List[Dict], registered: Dict[str, Optional[str]]) -> Dict:
         cfg = target.get("config", {})
         mv = cfg.get("table")
         target_ref = utility.qualify_table_name(mv, cfg.get("database"))
@@ -451,10 +453,22 @@ class NodespecSpecTransformer(BaseSpecTransformer):
             if source_view:
                 details["sourceView"] = source_view
                 flow = {"flowType": FlowType.MATERIALIZED_VIEW, "flowDetails": {"targetTable": target_ref}}
-                if views:
-                    for v in views.values():
+                # SDP views are pipeline-wide: a view an earlier MV target already
+                # defined is read from there, not redefined ("Cannot redefine").
+                # Quarantine rules shape only a flow's own sourceView, and only in
+                # flag mode, so warn when a shared view's owner and this MV differ.
+                fresh = {k: v for k, v in views.items() if k not in registered}
+                mode = spec.get("quarantineMode")
+                mode = mode if mode not in (QuarantineMode.OFF, QuarantineMode.TABLE) else None
+                if source_view in views and source_view not in fresh and registered[source_view] != mode:
+                    self.logger.warning(
+                        "Materialized view '%s' shares view '%s' with another materialized view target; "
+                        "the view is built once with the first target's quarantine settings", mv, source_view)
+                if fresh:
+                    for v in fresh.values():
                         v["mode"] = Mode.BATCH  # MVs use batch reads (spark.sql)
-                    flow["views"] = views
+                    flow["views"] = fresh
+                registered.update({k: mode if k == source_view else None for k in fresh})
                 # Unnamed: derive `f_<view>` — the same name the legacy
                 # materialized_view transformer used (f_{sourceViewName}).
                 group["flows"][flow_name or f"{self.FLOW_PREFIX}{view}"] = flow
