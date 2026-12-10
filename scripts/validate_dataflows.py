@@ -300,22 +300,28 @@ def apply_dataflow_spec_mapping(data: Dict, mapping: Dict) -> Dict:
 
 def load_spec_file(file_path: Path) -> Dict:
     """Load a dataflow spec from JSON or YAML. YAML is parsed with safe_load only."""
+    if file_path.suffix in (".yaml", ".yml"):
+        return _load_yaml_spec(file_path)
     with open(file_path, encoding="utf-8") as f:
-        if file_path.suffix in (".yaml", ".yml"):
-            # Import PyYAML here so JSON-only users do not need it installed.
-            try:
-                import yaml
-            except ImportError as e:
-                raise ValueError(
-                    "PyYAML is required to validate YAML specs. Install it with: pip install pyyaml") from e
-            try:
-                data = yaml.safe_load(f)
-            except yaml.YAMLError as e:
-                raise ValueError(f"Invalid YAML: {e}") from e
-            if not isinstance(data, dict):
-                raise ValueError(f"YAML spec must be a mapping, found {type(data).__name__}")
-            return data
         return json.load(f)
+
+
+def _load_yaml_spec(file_path: Path) -> Dict:
+    # Import PyYAML here so JSON-only users do not need it installed.
+    try:
+        import yaml
+    except ImportError as e:
+        raise ValueError("PyYAML is required to validate YAML specs. Install it with: pip install pyyaml") from e
+
+    with open(file_path, encoding="utf-8") as f:
+        try:
+            data = yaml.safe_load(f)
+        except yaml.YAMLError as e:
+            raise ValueError(f"Invalid YAML: {e}") from e
+
+    if not isinstance(data, dict):
+        raise ValueError(f"YAML spec must be a mapping, found {type(data).__name__}")
+    return data
 
 
 def validate_file(file_path: Path, schema_path: Path, apply_mapping: bool = False, 
