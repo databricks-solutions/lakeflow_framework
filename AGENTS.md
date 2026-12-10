@@ -41,6 +41,22 @@ An issue is accepted when all of these hold:
 - Avoid per-row Python loops when building dataflows. Build them from metadata in bulk.
 - Keep memory use bounded on hot paths.
 
+## Pipeline state compatibility
+
+Running pipelines keep state that SDP ties to dataset and flow names: streaming checkpoints, the pipeline graph, and table lineage. A framework upgrade must let an existing pipeline continue with a normal refresh. It must never require a full refresh.
+
+For a dataflow spec the user has not changed, a framework change must not change:
+
+- a flow name, including names the framework derives (for example `f_<view>`)
+- a view name, including derived names (for example `v_<source>`)
+- a target table name, its type (streaming table or materialized view), or the database it is qualified with
+- the source an existing flow reads, its flow type (append, merge, apply changes), or its CDC settings (keys, sequence column, SCD type)
+- the shape of the existing DAG. Inserting a node or hop (a view, a staging table, a transformation) between an existing source and target changes the existing flow's input.
+
+Additive changes are safe: new datasets and flows with new names, placed after the last existing target or on a new independent branch. A spec that failed before the change has no running state, so new names for it are safe.
+
+A change that breaks state is a breaking change. It needs the reversal decision gate, maintainer coordination, and upgrade notes that name who must full refresh. Prove compatibility with the upgrade test (see the test ladder). Inspection alone is not proof.
+
 ## Security standards
 
 - Never commit secrets, tokens, workspace hosts, profile names, or private endpoints. Runtime configuration belongs in gitignored local files or managed configuration.
@@ -63,8 +79,11 @@ Run the tiers that match the change. CI runs most of them on every pull request.
 | Docs spelling | `bash scripts/ci/docs_spelling_check.sh` | `docs/` changes |
 | Docs HTML | `bash scripts/ci/docs_html_check.sh 19` | `docs/` changes |
 | Sample end-to-end | Deploy the framework bundle, then `feature_samples` + Day 1 `pattern_samples` (`--runs 1`), or `--runs 4` on risky changes | Runtime behaviour in `src/lakeflow_framework/` changes |
+| Upgrade (no full refresh) | `framework-non-breaking-upgrade-verify`: run the relevant pipelines on the base framework, upgrade the framework in place, then run a normal refresh | Runtime behaviour in `src/lakeflow_framework/` changes |
 
 A sample end-to-end run needs a Databricks workspace. Standard runs execute `feature_samples` and Day 1 of `pattern_samples` (`./samples/deploy_and_test.sh ... --runs 1`). Risky changes (CDC/SCD, snapshot CDC, stateful or multi-source streaming, merge/apply-changes, schema evolution, core orchestrator or spec engine, or when flagged by the human) run all four incremental pattern runs (`--runs 4`). Contributors without a workspace state "sample end-to-end: not run" in the pull request, and a maintainer runs it during review. Always redeploy the framework bundle before running samples, because sample jobs load framework code from the deployed workspace path, not from the local checkout.
+
+The upgrade test proves [pipeline state compatibility](#pipeline-state-compatibility). It deploys the base framework (`origin/main`) to an isolated path, runs the pipelines relevant to the change, deploys the changed framework to the same path, and runs a normal refresh (`full_refresh: false`). It passes when every pipeline completes without a full refresh, every flow and dataset from the base run is still defined, no table loses rows, and the checked append stream resumes from its checkpoint. Contributors without a workspace state "upgrade test: not run" in the pull request.
 
 ## Docs and communication style
 
@@ -90,7 +109,7 @@ Agents work in a gated pipeline. Procedures are in [`.agents/skills/oss-sdlc/SKI
 - **Settings prerequisite (not a gate).** Immediately after Gate 1, before any branch or change, the agent reads and validates the local settings and asks for any that are missing. See [Local settings](#local-settings).
 - **Decision gate (human, only when triggered).** The agent stops and asks a human to decide in two cases.
   - **Coupled bug.** Implementation or the critic finds a bug coupled to the change: a prerequisite for a correct fix, or the same lines changed for a different cause. The human chooses to include it in the same pull request, which counts as Gate 1 acceptance of that issue, or to draft it as a separate issue. Unrelated findings are always drafted as separate issues.
-  - **Reversal of prior behaviour or design.** The change would flip a default or change what a config means, remove or loosen an existing test assertion, contradict the docs or a merged change's stated intent, or break backwards compatibility. The agent presents the options, what each one undoes, and a recommendation, and the human picks. A change that only adds behaviour does not trigger the gate.
+  - **Reversal of prior behaviour or design.** The change would flip a default or change what a config means, remove or loosen an existing test assertion, contradict the docs or a merged change's stated intent, or break backwards compatibility, including any change that would force running pipelines to full refresh. The agent presents the options, what each one undoes, and a recommendation, and the human picks. A change that only adds behaviour does not trigger the gate.
 - **Clarifying questions (real gaps only).** The agent asks a question only when the answer changes the user-visible contract, cannot be derived from the code, docs, history, or a sensible default, and is expensive to reverse if guessed wrong. Questions are batched into the Gate 1 interaction. Every other gap is resolved by the agent, listed under Assumptions in the pull request body, and challenged by the critic. Feature issues are expected to arrive already shaped, so the agent does not run discovery on them.
 - **Pull request feedback (revise).** After the pull request is open, the agent acts on review comments, failed checks, or a direct instruction with additive commits on the same branch. It drafts replies to review threads for the human to post, and never posts or resolves threads itself.
 - **Gate 2 (human): pull request approval and merge.** The agent stops after the CI loop. A maintainer approves on GitHub. The issue acceptor squash merges, and that merge is their sign-off. The agent never merges.

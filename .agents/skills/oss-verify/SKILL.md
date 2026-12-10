@@ -21,6 +21,7 @@ Use `git diff --name-only origin/main` and `git status --short` (for untracked f
 | `src/`, schemas, or `samples/` | Integration: `pytest tests/ -m integration -q`. Validate each affected bundle with `python scripts/validate_dataflows.py <path>` |
 | `docs/` | `bash scripts/ci/docs_spelling_check.sh` and `bash scripts/ci/docs_html_check.sh 19` |
 | Runtime behaviour in `src/lakeflow_framework/` | Sample end-to-end, when the sample group of the agent settings is present (collected at the settings prerequisite in `oss-sdlc`). If the contributor skipped it there, record "sample end-to-end: not run (declined)". Do not ask again in this stage |
+| Runtime behaviour in `src/lakeflow_framework/` | Upgrade test (no full refresh), under the same sample group condition. If it was skipped, record "upgrade test: not run (declined)" |
 
 Install dependencies from the lockfiles in `requirements-dev.lock` (and `requirements-docs.lock` for docs) when the environment is not ready. If installation is not possible, report the tier as "not run" with the reason. Do not mark it passed.
 
@@ -38,6 +39,15 @@ Scope selection (when runtime behaviour in `src/lakeflow_framework/` changed):
 
 - **Standard (`--runs 1`, default):** run `feature_samples` (`feature_samples_run_job`) and Day 1 of `pattern_samples` (`pattern_samples_run_1_job`) via `./samples/deploy_and_test.sh ... --runs 1`.
 - **Risky (`--runs 4`):** escalate to all four `pattern_samples` runs (`pattern_samples_run_1_job` through `run_4_job`, covering multi-day incremental loads, deletes, snapshot updates, and Day 4 re-activation) when the diff or accepted issue touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), core orchestration or the spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`), or when the human flagged the issue as risky at Gate 1. Check both the assessment and the actual `git diff` so scope expansion during implementation cannot miss `--runs 4`.
+
+## Upgrade test (no full refresh)
+
+Follow the `framework-non-breaking-upgrade-verify` skill. It proves [pipeline state compatibility](../../../AGENTS.md#pipeline-state-compatibility): the pipelines relevant to the change run on the base framework (`origin/main`), the framework is upgraded in place, and a normal refresh must complete without a full refresh, with every base flow and dataset still defined, no lost rows, and the checked append stream resuming from its checkpoint.
+
+- Run it for every runtime change in `src/lakeflow_framework/`, after the critic has passed the final code. It uses its own isolated namespace, so it does not conflict with the sample end-to-end environment, but run the two one after the other, not in parallel.
+- Choose the pipelines that exercise the changed code. When the change fixes a spec that used to fail, add the reproducing spec to the new side only, as the skill describes.
+- A transformer diff that renames a flow, view, or target, or changes the DAG shape, for a spec that worked on the base is a state break even before the workspace phases run. Send it back to `oss-implement`, or to the reversal decision gate in `oss-sdlc` when the break is intended.
+- A failed normal refresh or a lost checkpoint is a diff-caused failure unless the baseline check below shows otherwise.
 
 ## Fix loop and baseline check on `origin/main`
 
@@ -60,5 +70,6 @@ This block goes into the pull request test plan.
 - Validate samples: `python scripts/validate_dataflows.py ...`: pass/fail/not run
 - Docs spelling and HTML: pass/fail/not run (<reason>)
 - Sample end-to-end: pass (standard `--runs 1` | risky `--runs 4`, <run URL or ID>) | fail | not run (<reason>)
+- Upgrade test (no full refresh): pass (<pipelines>, base <sha>, transformer diff <N> changed specs) | fail (<what broke>) | not run (<reason>)
 - Fix rounds: <0-2>
 ```
