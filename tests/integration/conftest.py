@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from pathlib import Path
 from typing import List, Tuple
@@ -52,8 +51,7 @@ def validate_bundle(
 
     for file_path in sorted(files):
         try:
-            with open(file_path, encoding="utf-8") as handle:
-                spec_form = vd.detect_spec_form(json.load(handle))
+            spec_form = vd.detect_spec_form(vd.load_spec_file(file_path))
         except Exception:
             spec_form = vd.SPEC_FORM_EXPANDED
 
