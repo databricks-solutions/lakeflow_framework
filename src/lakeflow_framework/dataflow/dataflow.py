@@ -176,12 +176,14 @@ class DataFlow:
             self.logger.info("Quarantine enabled")
 
             # Initialize quarantine manager
+            # Registration is deferred to create_dataflow so construction makes no SDP calls.
             self.quarantine_manager = QuarantineManager(
                 quarantine_mode=self.quarantine_mode,
                 data_quality_rules=self.expectations.all_rules if self.expectations_enabled else None,
                 target_format=self.dataflow_spec.targetFormat,
                 target_details=self.target_details,
-                quarantine_target_details=self.dataflow_spec.quarantineTargetDetails
+                quarantine_target_details=self.dataflow_spec.quarantineTargetDetails,
+                defer_registration=True
             )
 
             self.target_details = self.quarantine_manager.add_quarantine_columns_delta(self.target_details)
@@ -208,6 +210,10 @@ class DataFlow:
 
     def create_dataflow(self):
         """Create the data flow based on the specifications."""
+        # Register the quarantine table and views first, as construction used to do.
+        if self.quarantine_enabled:
+            self.quarantine_manager.register_pending()
+
         log_target = f"target type: {self.dataflow_spec.targetFormat}, target: " + (
             getattr(self.target_details, 'sink_name')
             if self.dataflow_spec.targetFormat in SinkType.__dict__.values()

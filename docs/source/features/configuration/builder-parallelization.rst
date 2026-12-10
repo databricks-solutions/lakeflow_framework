@@ -43,15 +43,16 @@ Parameters
        - Expanding template ``parameter_sets`` into concrete specs (template definition is loaded once on the main thread)
        - Validating data flow specifications against schemas
        - Applying data flow specification version mappings and transformations
-       - Creating DataFlow objects from data flow specifications
-       - Initializing SDP tables, views, and streaming tables
+       - Building DataFlow objects from data flow specifications (no SDP calls)
+
+       SDP table, view, and flow registration always runs sequentially on the main thread, in spec order.
    * - ``pipeline_builder_disable_threading``
      - Boolean
      - False
      - Pipeline Initialization
-     - When ``true``, creates DataFlow objects sequentially. When omitted or ``false``
-       (the default), DataFlow creation uses a thread pool sized by ``override_max_workers``
-       (or ``cpu_count() - 1``).
+     - When ``true``, builds and registers each DataFlow sequentially. When omitted or ``false``
+       (the default), DataFlow objects are built in parallel using a thread pool sized by
+       ``override_max_workers`` (or ``cpu_count() - 1``). Registration still runs sequentially.
 
 Configuration
 -------------

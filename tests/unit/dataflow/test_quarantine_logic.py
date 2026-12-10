@@ -273,3 +273,40 @@ class TestQuarantineFilterIsAnsiSafe:
         condition = recorder["where"]
         assert not isinstance(condition, str)
         assert "= 1" not in str(condition)
+
+
+class TestQuarantineDeferredRegistration:
+    """Construction makes no SDP calls when deferred, so DataFlow objects can be built in parallel (#190)."""
+
+    def test_default_registration_runs_in_constructor(self, pipeline_context, monkeypatch):
+        events = []
+        monkeypatch.setattr(QuarantineManager, "_create_quarantine_table", lambda self, details: events.append("table"))
+        monkeypatch.setattr(QuarantineManager, "_create_quarantine_view_mv", lambda self, **kwargs: events.append("view"))
+
+        QuarantineManager(
+            quarantine_mode=QuarantineMode.TABLE,
+            data_quality_rules={"valid_id": "id IS NOT NULL"},
+            target_format=TargetType.DELTA,
+            target_details=_materialized_view_target("catalog.schema.orders"),
+        )
+        assert events == ["view", "table"]
+
+    def test_deferred_registration_runs_on_register_pending_in_order(self, pipeline_context, monkeypatch):
+        events = []
+        monkeypatch.setattr(QuarantineManager, "_create_quarantine_table", lambda self, details: events.append("table"))
+        monkeypatch.setattr(QuarantineManager, "_create_quarantine_view_mv", lambda self, **kwargs: events.append("view"))
+
+        manager = QuarantineManager(
+            quarantine_mode=QuarantineMode.TABLE,
+            data_quality_rules={"valid_id": "id IS NOT NULL"},
+            target_format=TargetType.DELTA,
+            target_details=_materialized_view_target("catalog.schema.orders"),
+            defer_registration=True,
+        )
+        assert events == []
+
+        manager.register_pending()
+        assert events == ["view", "table"]
+
+        manager.register_pending()
+        assert events == ["view", "table"]
