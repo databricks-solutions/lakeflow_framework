@@ -424,3 +424,38 @@ class TestDataFlowStandaloneViews:
             "lakeflow_framework.dataflow.dataflow.DataFlow._create_flow", lambda self, flow, st: None)
         DataFlow(_streaming_spec())._create_flow_group(FlowGroup(flowGroupId="main", flows={}))
         assert created == []
+
+
+class TestDataFlowRegistrationOrder:
+    def test_create_dataflow_registers_quarantine_before_target(self, pipeline_context, monkeypatch):
+        """Deferred quarantine registration runs first in create_dataflow, as it did in __init__ (#190)."""
+        events = []
+
+        class FakeQuarantineManager:
+            def __init__(self, **kwargs):
+                assert kwargs["defer_registration"] is True
+                self.quarantine_rules = "NOT(id_ok)"
+
+            def add_quarantine_columns_delta(self, target_details):
+                return target_details
+
+            def register_pending(self):
+                events.append("quarantine")
+
+        monkeypatch.setattr(
+            "lakeflow_framework.dataflow.dataflow.QuarantineManager", FakeQuarantineManager
+        )
+        monkeypatch.setattr(
+            "lakeflow_framework.dataflow.targets.base.BaseTargetDelta.create_table",
+            lambda self, *a, **k: events.append("target"),
+        )
+        spec = _streaming_spec(
+            dataQualityExpectationsEnabled=True,
+            dataQualityExpectations={
+                "expectationsJson": {},
+                "expectRules": {"id_ok": "id IS NOT NULL"},
+            },
+            quarantineMode=QuarantineMode.TABLE,
+        )
+        DataFlow(spec).create_dataflow()
+        assert events == ["quarantine", "target"]

@@ -463,11 +463,12 @@ class DLTPipelineBuilder:
 
             with ThreadPoolExecutor(max_workers=pipeline_builder_max_workers) as executor:
                 self.logger.info("Pipeline Builder Threading Enabled. Max Workers: %s", pipeline_builder_max_workers)
-                futures = [
-                    executor.submit(create_dataflow, spec)
-                    for spec in self.dataflow_specs
-                ]
-                for future in futures:
-                    future.result()
+                # Phase 1: build DataFlow objects in parallel. This makes no SDP calls.
+                dataflows = list(executor.map(DataFlow, self.dataflow_specs))
+
+            # Phase 2: register on the main thread, in spec order. SDP registration is not
+            # safe to run concurrently, which is what caused #190.
+            for dataflow in dataflows:
+                dataflow.create_dataflow()
 
         run_init_scripts(self.framework_path, self.bundle_path, "post", self.logger)

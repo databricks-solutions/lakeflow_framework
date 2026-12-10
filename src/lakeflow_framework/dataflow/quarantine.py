@@ -1,4 +1,4 @@
-from typing import Dict
+from typing import Callable, Dict, List
 
 from pyspark import pipelines as dp
 import pyspark.sql.functions as F
@@ -40,7 +40,8 @@ class QuarantineManager():
         data_quality_rules: Dict = None,
         target_format: str = TargetType.DELTA,
         target_details: TargetDeltaStreamingTable | TargetDeltaMaterializedView = None,
-        quarantine_target_details: Dict = None
+        quarantine_target_details: Dict = None,
+        defer_registration: bool = False
     ):
         self.spark = pipeline_config.get_spark()
         self.logger = pipeline_config.get_logger()
@@ -51,6 +52,9 @@ class QuarantineManager():
         self.target_format = target_format
         self.quarantine_target_details = quarantine_target_details or {}
         self.target_details = target_details
+        # When True, SDP table and view registration is queued until register_pending() is called.
+        self.defer_registration = defer_registration
+        self._pending_registrations: List[Callable[[], None]] = []
         # Each rule is parenthesised so a rule containing OR cannot change the
         # meaning of the combined predicate.
         self.quarantine_rules = f"NOT({ ' AND '.join(f'({rule})' for rule in data_quality_rules.values()) })"
@@ -97,7 +101,7 @@ class QuarantineManager():
         if self.mode == Mode.STREAM:
 
             quarantine_details["type"] = TableType.STREAMING.value
-            self._create_quarantine_table(quarantine_details)
+            self._register(lambda: self._create_quarantine_table(quarantine_details))
 
         if self.mode == Mode.BATCH:
             
@@ -106,12 +110,25 @@ class QuarantineManager():
             quarantine_details["sourceView"] = quarantine_view_name
 
             quarantine_view_name=f"v_{self.target}_quarantine"
-            self._create_quarantine_view_mv(
+            self._register(lambda: self._create_quarantine_view_mv(
                 quarantine_view_name=quarantine_view_name,
                 target_details=self.target_details
-            )
+            ))
 
-            self._create_quarantine_table(quarantine_details)
+            self._register(lambda: self._create_quarantine_table(quarantine_details))
+
+    def _register(self, registration: Callable[[], None]) -> None:
+        """Run an SDP registration now, or queue it until register_pending() when deferred."""
+        if self.defer_registration:
+            self._pending_registrations.append(registration)
+        else:
+            registration()
+
+    def register_pending(self) -> None:
+        """Run the deferred SDP registrations, in the order they were queued. Later calls do nothing."""
+        pending, self._pending_registrations = self._pending_registrations, []
+        for registration in pending:
+            registration()
 
     def _create_quarantine_table(self, quarantine_details: Dict):
         """Create the quarantine table."""

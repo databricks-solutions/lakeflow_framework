@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor as RealThreadPoolExecutor
 from types import SimpleNamespace
+import threading
 
 import pytest
 
@@ -117,6 +118,45 @@ class TestInitializePipelineThreading:
 
         assert pool_sizes == []
         assert order == ["spec-a", "spec-b"]
+
+    def test_threaded_build_then_register_on_main_thread_in_spec_order(self, monkeypatch):
+        """Regression for #190: SDP registration must never run on a worker thread.
+
+        DataFlow construction may run in parallel, but create_dataflow (which makes the
+        SDP calls) runs on the main thread, in spec order, after every build has finished.
+        """
+        builder = _builder_for_initialize({}, dataflow_specs=("spec-a", "spec-b", "spec-c"))
+        main_thread = threading.get_ident()
+        events = []
+
+        class FakeDataFlow:
+            def __init__(self, dataflow_spec=None):
+                self.spec = dataflow_spec
+                events.append(("build", dataflow_spec, threading.get_ident()))
+
+            def create_dataflow(self):
+                events.append(("register", self.spec, threading.get_ident()))
+
+        monkeypatch.setattr(
+            "lakeflow_framework.dlt_pipeline_builder.run_init_scripts",
+            lambda *a, **k: None,
+        )
+        monkeypatch.setattr(
+            "lakeflow_framework.dlt_pipeline_builder.DataFlow",
+            FakeDataFlow,
+        )
+
+        builder.initialize_pipeline()
+
+        builds = [event for event in events if event[0] == "build"]
+        registers = [event for event in events if event[0] == "register"]
+        # Builds run on parallel workers, so their finish order is not deterministic.
+        assert sorted(spec for _, spec, _ in builds) == ["spec-a", "spec-b", "spec-c"]
+        # Registration is sequential, so its order is the spec order.
+        assert [spec for _, spec, _ in registers] == ["spec-a", "spec-b", "spec-c"]
+        assert events[: len(builds)] == builds
+        assert all(thread != main_thread for _, _, thread in builds)
+        assert all(thread == main_thread for _, _, thread in registers)
 
 
 class TestLoadMandatoryPaths:
