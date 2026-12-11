@@ -46,7 +46,7 @@ def _builder_for_initialize(pipeline_config, dataflow_specs=("spec-a", "spec-b")
 
 
 class TestInitializePipelineThreading:
-    def test_threading_enabled_when_key_omitted(self, monkeypatch):
+    def test_threading_disabled_when_key_omitted(self, monkeypatch):
         builder = _builder_for_initialize({})
         pool_sizes = []
 
@@ -79,7 +79,7 @@ class TestInitializePipelineThreading:
 
         builder.initialize_pipeline()
 
-        assert pool_sizes == [2]
+        assert pool_sizes == []
         assert created == ["spec-a", "spec-b"]
 
     def test_threading_disabled_uses_sequential_path(self, monkeypatch):
@@ -122,10 +122,14 @@ class TestInitializePipelineThreading:
     def test_threaded_build_then_register_on_main_thread_in_spec_order(self, monkeypatch):
         """Regression for #190: SDP registration must never run on a worker thread.
 
-        DataFlow construction may run in parallel, but create_dataflow (which makes the
-        SDP calls) runs on the main thread, in spec order, after every build has finished.
+        When pipeline_builder_disable_threading is explicitly False, DataFlow construction
+        may run in parallel, but create_dataflow (which makes the SDP calls) runs on the
+        main thread, in spec order, after every build has finished.
         """
-        builder = _builder_for_initialize({}, dataflow_specs=("spec-a", "spec-b", "spec-c"))
+        builder = _builder_for_initialize(
+            {FrameworkSettings.PIPELINE_BUILDER_DISABLE_THREADING_KEY: False},
+            dataflow_specs=("spec-a", "spec-b", "spec-c"),
+        )
         main_thread = threading.get_ident()
         events = []
 

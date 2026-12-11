@@ -13,11 +13,14 @@ Builder Parallelization
 
 Overview
 --------
-The Lakeflow Framework supports parallel processing during both data flow specification building and pipeline initialization phases to improve performance and reduce initialization time. 
-This feature utilizes ThreadPoolExecutor to process multiple operations concurrently, which is particularly beneficial for:
+The Lakeflow Framework supports parallel processing using ``ThreadPoolExecutor`` in two distinct phases:
 
-- Large pipelines with many data flow specifications
-- Complex data flow specifications requiring validation and transformation
+1. **Data flow specification building (enabled by default).** Reading spec files, expanding template ``parameter_sets``, validating schemas, and applying version mappings run in parallel across worker threads sized by ``override_max_workers`` (or ``cores - 1``). This is particularly beneficial for large pipelines with many data flow specifications or complex specifications requiring validation and transformation.
+2. **Pipeline initialization (disabled by default, experimental).** By default, ``DataFlow`` objects are built and registered sequentially on the main thread. Setting ``pipeline_builder_disable_threading`` to ``false`` enables parallel ``DataFlow`` construction while keeping SDP table, view, and flow registration sequential on the main thread.
+
+.. warning::
+
+   Pipeline initialization threading (``pipeline_builder_disable_threading: false``) is **experimental** and stability may be an issue. Leave it disabled (the default) unless you are testing or troubleshooting parallel initialization.
 
 The framework automatically detects the number of logical CPU cores available on the Spark driver using ``os.cpu_count()`` and sets the default max workers to ``cores - 1`` to reserve one core for system operations. This ensures optimal performance while maintaining system stability. If CPU core detection fails, the framework falls back to a default of 1 worker thread.
 
@@ -36,23 +39,20 @@ Parameters
    * - ``override_max_workers``
      - Integer
      - NA
-     - Pipeline Initialization
-     - Should only be used if the auto-detected default is not working. Controls the maximum number of worker threads used when:
+     - Spec Building / Pipeline Initialization
+     - Should only be used if the auto-detected default is not working. Controls the maximum number of worker threads used during data flow specification building (enabled by default):
 
        - Reading data flow specification files from the file system
        - Expanding template ``parameter_sets`` into concrete specs (template definition is loaded once on the main thread)
        - Validating data flow specifications against schemas
        - Applying data flow specification version mappings and transformations
-       - Building DataFlow objects from data flow specifications (no SDP calls)
 
-       SDP table, view, and flow registration always runs sequentially on the main thread, in spec order.
+       When ``pipeline_builder_disable_threading`` is explicitly set to ``false``, ``override_max_workers`` also sizes the thread pool used for building ``DataFlow`` objects (no SDP calls). SDP table, view, and flow registration always runs sequentially on the main thread, in spec order.
    * - ``pipeline_builder_disable_threading``
      - Boolean
-     - False
+     - True
      - Pipeline Initialization
-     - When ``true``, builds and registers each DataFlow sequentially. When omitted or ``false``
-       (the default), DataFlow objects are built in parallel using a thread pool sized by
-       ``override_max_workers`` (or ``cpu_count() - 1``). Registration still runs sequentially.
+     - Controls threading during pipeline initialization only (does not affect data flow specification building). When omitted or ``true`` (the default), ``DataFlow`` objects are built and registered sequentially on the main thread. When ``false`` (**experimental**, stability may be an issue), ``DataFlow`` objects are built in parallel using a thread pool sized by ``override_max_workers`` (or ``cpu_count() - 1``), while SDP registration still runs sequentially on the main thread.
 
 Configuration
 -------------
