@@ -16,7 +16,7 @@ Overview
 The Lakeflow Framework supports parallel processing using ``ThreadPoolExecutor`` in two distinct phases:
 
 1. **Data flow specification building (enabled by default).** Reading spec files, expanding template ``parameter_sets``, validating schemas, and applying version mappings run in parallel across worker threads sized by ``override_max_workers`` (or ``cores - 1``). This is particularly beneficial for large pipelines with many data flow specifications or complex specifications requiring validation and transformation.
-2. **Pipeline initialization (disabled by default, experimental).** By default, ``DataFlow`` objects are built and registered sequentially on the main thread. Setting ``pipeline_builder_disable_threading`` to ``false`` enables parallel ``DataFlow`` construction while keeping SDP table, view, and flow registration sequential on the main thread.
+2. **Pipeline initialization (disabled by default, experimental).** By default, ``DataFlow`` objects are created and registered sequentially on the main thread. Setting ``pipeline_builder_disable_threading`` to ``false`` enables parallel ``DataFlow`` creation and registration using a thread pool.
 
 .. warning::
 
@@ -47,12 +47,12 @@ Parameters
        - Validating data flow specifications against schemas
        - Applying data flow specification version mappings and transformations
 
-       When ``pipeline_builder_disable_threading`` is explicitly set to ``false``, ``override_max_workers`` also sizes the thread pool used for building ``DataFlow`` objects (no SDP calls). SDP table, view, and flow registration always runs sequentially on the main thread, in spec order.
+       When ``pipeline_builder_disable_threading`` is explicitly set to ``false``, ``override_max_workers`` also sizes the thread pool used for pipeline initialization.
    * - ``pipeline_builder_disable_threading``
      - Boolean
      - True
      - Pipeline Initialization
-     - Controls threading during pipeline initialization only (does not affect data flow specification building). When omitted or ``true`` (the default), ``DataFlow`` objects are built and registered sequentially on the main thread. When ``false`` (**experimental**, stability may be an issue), ``DataFlow`` objects are built in parallel using a thread pool sized by ``override_max_workers`` (or ``cpu_count() - 1``), while SDP registration still runs sequentially on the main thread.
+     - Controls threading during pipeline initialization only (does not affect data flow specification building). When omitted or ``true`` (the default), ``DataFlow`` objects are created and registered sequentially on the main thread. When ``false`` (**experimental**, stability may be an issue), pipeline initialization uses a thread pool sized by ``override_max_workers`` (or ``cpu_count() - 1``).
 
 Configuration
 -------------
