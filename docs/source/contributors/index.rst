@@ -5,6 +5,8 @@ Guides for contributing to the Lakeflow Framework — environment setup, workflo
 
 Browse the guides below. For community integrations, see :doc:`/contributors/contrib` in the sidebar.
 
+Contribution standards, code style, test requirements, and the AI-assisted contribution rules are in `AGENTS.md <https://github.com/databricks-solutions/lakeflow_framework/blob/main/AGENTS.md>`_ at the repository root. They apply to human and agent contributors alike.
+
 .. raw:: html
 
    <div class="lf-feature-grid lf-hub-grid">

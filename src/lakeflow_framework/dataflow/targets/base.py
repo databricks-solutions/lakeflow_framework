@@ -89,8 +89,7 @@ class BaseTargetDelta():
         if TargetConfigFlags.DISABLE_OPERATIONAL_METADATA in self.configFlags:
             self.operational_metadata_schema = None
 
-        if self.database:
-            self.table = f"{self.database}.{self.table}"
+        self.table = utility.qualify_table_name(self.table, self.database)
 
         # Validate table type
         self.type = self.type.lower()

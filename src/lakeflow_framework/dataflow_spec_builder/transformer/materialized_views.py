@@ -1,7 +1,9 @@
 from typing import Dict, List
 
-from .base import BaseSpecTransformer
+import lakeflow_framework.utility as utility
 from lakeflow_framework.dataflow.enums import FlowType, Mode, SourceType, TargetType, TableType
+
+from .base import BaseSpecTransformer
 
 
 class MaterializedViewSpecTransformer(BaseSpecTransformer):
@@ -90,18 +92,19 @@ class MaterializedViewSpecTransformer(BaseSpecTransformer):
 
         # Create and add flow
         flow_name = f"{self.FLOW_NAME_PREFIX}{source_view_name}"
-        flow = self._build_materialized_view_flow(mv_name, source_view_name, source_view)
+        target_ref = utility.qualify_table_name(mv_name, target_details.get("database"))
+        flow = self._build_materialized_view_flow(target_ref, source_view_name, source_view)
         flow_group["flows"][flow_name] = flow
 
         return flow_group
 
-    def _build_materialized_view_flow(self, mv_name: str, source_view_name: str, source_view: Dict) -> Dict:
+    def _build_materialized_view_flow(self, target_table: str, source_view_name: str, source_view: Dict) -> Dict:
         """Build a materialized view flow configuration."""
         flow = {
             "flowType": FlowType.MATERIALIZED_VIEW,
             "flowDetails": {
                 "sourceView": source_view_name,
-                "targetTable": mv_name
+                "targetTable": target_table
             },
             "enabled": True
         }

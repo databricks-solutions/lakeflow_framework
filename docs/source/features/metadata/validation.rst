@@ -96,17 +96,17 @@ You can do this in the pipeline resource YAML file or via the Databricks UI in t
 Validation via CI/CD
 --------------------
 
-You can validate Data Flow Specification ``*_main.json`` files in CI without running a Spark Declarative Pipeline. The framework repository includes a ``scripts/validate_dataflows.py`` script: run it from a checkout of Lakeflow Framework repo so it can load JSON Schemas (under ``src/lakeflow_framework/schemas/``) and optional data flow spec version mappings, then point it at a directory or single ``*_main.json`` in your pipeline bundle or monorepo.
+You can validate Data Flow Specification ``*_main.json``, ``*_main.yaml``, and ``*_main.yml`` files in CI without running a Spark Declarative Pipeline. The framework repository includes a ``scripts/validate_dataflows.py`` script: run it from a checkout of Lakeflow Framework repo so it can load JSON Schemas (under ``src/lakeflow_framework/schemas/``) and optional data flow spec version mappings, then point it at a directory or a single spec file in your pipeline bundle or monorepo.
 
 Validating in GitHub Actions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-If you are using GitHub Actions for your CI/CD pipelines, you can use the **composite action** in this repository at ``.github/actions/validate-dataflows/action.yaml``. It installs Python and ``jsonschema`` and invokes ``scripts/validate_dataflows.py`` for you without needing to explicitly checkout the Lakeflow Framework repo.
+If you are using GitHub Actions for your CI/CD pipelines, you can use the **composite action** in this repository at ``.github/actions/validate-dataflows/action.yaml``. It installs Python, ``jsonschema``, and ``pyyaml`` and invokes ``scripts/validate_dataflows.py`` for you without needing to explicitly checkout the Lakeflow Framework repo.
 
 **Requirements**
 
 * Check out **your** repository (the pipeline bundle or project that contains the data flow specs) before running the action, so the ``path`` input resolves under ``github.workspace``.
-* The action installs Python and ``jsonschema``, then runs the validator with your chosen options.
+* The action installs Python, ``jsonschema``, and ``pyyaml``, then runs the validator with your chosen options.
 
 **Inputs**
 
@@ -117,7 +117,7 @@ If you are using GitHub Actions for your CI/CD pipelines, you can use the **comp
    * - Input
      - Description
    * - ``path``
-     - Directory or single ``*_main.json`` file to validate, relative to the workflow workspace. Default: ``.``
+     - Directory or single ``*_main.json``, ``*_main.yaml``, or ``*_main.yml`` file to validate, relative to the workflow workspace. Default: ``.``
    * - ``no-mapping``
      - If ``true``, skip data flow spec version mapping (strict validation only). Default: ``false``
    * - ``verbose``

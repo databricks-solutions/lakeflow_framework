@@ -18,8 +18,10 @@ table/source detail.
 from collections import defaultdict
 from typing import Any, Dict, List, Optional, Tuple, Set, Union
 
-from .base import BaseSpecTransformer
+import lakeflow_framework.utility as utility
 from lakeflow_framework.dataflow.enums import FlowType, Mode, TableType, TargetType
+
+from .base import BaseSpecTransformer
 
 
 # The single snake_case -> camelCase map. Identity keys (database, table, path,
@@ -137,6 +139,7 @@ class NodespecSpecTransformer(BaseSpecTransformer):
 
         if not specs:
             raise ValueError("Nodespec spec must contain at least one target node")
+        self._add_standalone_transformations(specs)
         for s in specs:
             _values_to_backend(s)
         return specs if len(specs) > 1 else specs[0]
@@ -170,12 +173,47 @@ class NodespecSpecTransformer(BaseSpecTransformer):
                     "'sources' array instead, the same way every other target is fed.")
         if not targets:
             raise ValueError("Nodespec spec must contain at least one target node")
+        self._validate_python_sources(nodes)
 
         mv_inline_sql = all(
             self._is_mv(t) and (t["config"].get("sql_path") or t["config"].get("sql_statement")) for t in targets)
         snapshot = all(t.get("config", {}).get("cdc_snapshot_settings") for t in targets)
         if not sources and not (mv_inline_sql or snapshot):
             raise ValueError("Nodespec spec must contain at least one source node")
+
+    def _validate_python_sources(self, nodes: List[Dict]) -> None:
+        """``config.source`` on a python transformation must name an enabled source
+        or transformation node, and python-to-python chains must not cycle."""
+        by_name = {n.get("name"): n for n in nodes}
+        by_view = {(n.get("output_view_name") or self._view_name(n.get("name", ""))): n for n in nodes}
+
+        def upstream(node):
+            ref = node.get("config", {}).get("source")
+            if not ref:
+                return None
+            up = by_name.get(ref) or by_view.get(ref)
+            name = node.get("name")
+            if up is None:
+                raise ValueError(f"Python transformation '{name}' has config.source '{ref}', which is not a node in this spec")
+            if up.get("node_type", "").lower() not in (self.SOURCE, self.TRANSFORMATION):
+                raise ValueError(f"Python transformation '{name}' has config.source '{ref}', which is a "
+                                 f"{up.get('node_type')} node; it must be a source or transformation node")
+            if up.get("enabled", True) is False:
+                raise ValueError(f"Python transformation '{name}' has config.source '{ref}', which is disabled")
+            return up
+
+        for node in nodes:
+            if node.get("node_type", "").lower() != self.TRANSFORMATION or node.get("transformation_type") != "python":
+                continue
+            chain, cur = [node.get("name")], node
+            while (up := upstream(cur)) is not None:
+                if up.get("name") in chain:
+                    raise ValueError("Python transformations form a cycle via config.source: "
+                                     + " -> ".join(chain + [up.get("name")]))
+                if up.get("node_type", "").lower() != self.TRANSFORMATION or up.get("transformation_type") != "python":
+                    break
+                chain.append(up.get("name"))
+                cur = up
 
     # -- inputs --
 
@@ -313,12 +351,8 @@ class NodespecSpecTransformer(BaseSpecTransformer):
         enabled = target.get("enabled", True)
         inputs = self._inputs(target)
 
-        # A flow's targetTable must match the target as the runtime resolves it.
-        # When the target config carries a `database`, the runtime folds it into
-        # the qualified table name (`database.table`), and is_target / staging
-        # lookups compare against that qualified name — so the flow's targetTable
-        # must be qualified too. Staging targets (no database) stay unqualified.
-        target_ref = f"{cfg['database']}.{table}" if cfg.get("database") else table
+        # Name the flow's target the way the runtime names the table.
+        target_ref = utility.qualify_table_name(table, cfg.get("database"))
 
         if not inputs:  # only valid for snapshot CDC targets (snapshot reads its source directly)
             snap = cfg.get("cdc_snapshot_settings") or {}
@@ -397,6 +431,7 @@ class NodespecSpecTransformer(BaseSpecTransformer):
     def _mv_spec(self, spec_data: Dict, target: Dict, sources: List[Dict]) -> Dict:
         cfg = target.get("config", {})
         mv = cfg.get("table")
+        target_ref = utility.qualify_table_name(mv, cfg.get("database"))
         # All table settings (including MV-only `private`) live top-level on the config.
         details = {"table": mv, "type": TableType.MATERIALIZED_VIEW, **_camel(cfg, _HANDLED)}
 
@@ -415,7 +450,7 @@ class NodespecSpecTransformer(BaseSpecTransformer):
             source_view, views = self._views_for(view)
             if source_view:
                 details["sourceView"] = source_view
-                flow = {"flowType": FlowType.MATERIALIZED_VIEW, "flowDetails": {"targetTable": mv}}
+                flow = {"flowType": FlowType.MATERIALIZED_VIEW, "flowDetails": {"targetTable": target_ref}}
                 if views:
                     for v in views.values():
                         v["mode"] = Mode.BATCH  # MVs use batch reads (spark.sql)
@@ -508,6 +543,29 @@ class NodespecSpecTransformer(BaseSpecTransformer):
                 views[vn] = self._source_view(node2)
         return name, views
 
+    def _add_standalone_transformations(self, specs: List[Dict]) -> None:
+        """Define every enabled transformation no flow defines as a standalone view.
+
+        SQL names its upstream views textually and SDP builds the DAG from those
+        references, so a transformation that only feeds another transformation
+        (never read by a target) still needs a view. A transformation a target
+        reads stays on that target's flow, which applies the target's quarantine
+        rules and config flags to it. Standalone views go on the first spec's
+        flow group only: SDP views are pipeline-wide, so defining them in every
+        spec would redefine them.
+        """
+        defined = {v for s in specs for g in s.get("flowGroups", [])
+                   for f in g.get("flows", {}).values() for v in f.get("views") or {}}
+        standalone = {}
+        for n, node in self.lookup.items():
+            if node.get("node_type", "").lower() != self.TRANSFORMATION or node.get("enabled", True) is False:
+                continue
+            name = node.get("output_view_name") or self._view_name(n)
+            if name not in defined:
+                standalone[name] = self._transform_view(node)
+        if standalone:
+            specs[0]["flowGroups"][0]["views"] = standalone
+
     def _source_view(self, node: Dict) -> Dict:
         st = node.get("source_type", "delta")
         cfg = node.get("config", {})
@@ -556,15 +614,48 @@ class NodespecSpecTransformer(BaseSpecTransformer):
             out["tokens"] = pt["tokens"]
         return out
 
+    def _node_for_ref(self, ref: str) -> Optional[Dict]:
+        """Resolve a node reference by node name, or by the view name it emits."""
+        if ref in self.lookup:
+            return self.lookup[ref]
+        return next((n for n in self.lookup.values()
+                     if (n.get("output_view_name") or self._view_name(n.get("name", ""))) == ref), None)
+
     def _python_upstream(self, node: Dict) -> Tuple[str, str]:
-        """Infer the upstream view a python transform reads (it has no textual ref)."""
+        """The upstream view a python transform reads, and its read mode.
+
+        A python transform has no textual reference, so ``config.source`` names
+        its upstream node. Without it, fall back to the first source node.
+        """
+        ref = node.get("config", {}).get("source")
+        if ref:
+            up = self._node_for_ref(ref)
+            view = up.get("output_view_name") or self._view_name(up.get("name"))
+            up_type = up.get("node_type", "").lower()
+            if up_type == self.SOURCE:
+                if up.get("name") in getattr(self, "internal", {}) and not any(
+                        up.get("config", {}).get(k) for k in self._INTERNAL_VIEW_KEYS):
+                    view = self.internal[up.get("name")]  # plain read of a sibling target's table
+                return view, up.get("config", {}).get("mode", Mode.STREAM)
+            if up.get("transformation_type", "sql") == "python":
+                return view, self._python_upstream(up)[1]  # cycles rejected in _validate_python_sources
+            # A SQL view's streaming-ness can't be inferred; the node's own mode decides.
+            return view, node.get("config", {}).get("mode", Mode.STREAM)
+
         sources = [n for n in self.lookup.values() if n.get("node_type", "").lower() == self.SOURCE]
         if not sources:
             self.logger.warning("Python transformation '%s' has no upstream source node to read from.",
                                 node.get("name"))
             return self._view_name(node.get("name")), Mode.STREAM
         if len(sources) > 1:
-            self.logger.warning("Python transformation '%s' has multiple upstream sources %s; reading from '%s'.",
+            self.logger.warning("Python transformation '%s' has multiple upstream sources %s; reading from '%s'. "
+                                "Set config.source to choose its input.",
                                 node.get("name"), [s.get("name") for s in sources], sources[0].get("name"))
+        others = [n.get("name") for n in self.lookup.values()
+                  if n.get("node_type", "").lower() == self.TRANSFORMATION and n is not node]
+        if others:
+            self.logger.warning("Python transformation '%s' has no config.source, so it reads source '%s' directly. "
+                                "To run it after one of the transformations %s, set config.source.",
+                                node.get("name"), sources[0].get("name"), others)
         up = sources[0]
         return up.get("output_view_name") or self._view_name(up.get("name")), up.get("config", {}).get("mode", Mode.STREAM)
