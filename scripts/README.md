@@ -27,7 +27,8 @@ python scripts/validate_dataflows.py -v
 ```
 
 **What it validates:**
-- Searches for all `*_main.json` files under `dataflows/` (including `dataflowspec/` subdirectories and flat `dataflows/*_main.json` layouts)
+- Searches for all `*_main.json`, `*_main.yaml`, and `*_main.yml` files under `dataflows/` (including `dataflowspec/` subdirectories and flat `dataflows/*_main.*` layouts)
+- YAML specs are parsed with `yaml.safe_load` and validated the same way as JSON specs
 - Validates against `src/lakeflow_framework/schemas/main.json` (which routes to appropriate sub-schemas)
 - Reports validation errors with clear messages
 
@@ -42,6 +43,7 @@ python scripts/validate_dataflows.py -v
 **Requirements:**
 - Python 3.9+
 - `jsonschema` package (install with: `pip install jsonschema`)
+- `pyyaml` package, only when validating `*_main.yaml` or `*_main.yml` files (install with: `pip install pyyaml`)
 
 **Exit codes:**
 - `0`: All validations passed
