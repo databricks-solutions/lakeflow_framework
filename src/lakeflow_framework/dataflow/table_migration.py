@@ -267,10 +267,6 @@ class TableMigrationManager:
             self.logger.error(msg)
             raise RuntimeError(msg)
 
-        self.logger.debug(
-            "Table Migration - table: %s, initial versions df:\n%s", self.target_table_name,
-            initial_versions_df.show(truncate=False))
-
         checkpoint_state_df = None
         if checkpoint_state_store_exists:
             self.logger.debug(
@@ -280,7 +276,6 @@ class TableMigrationManager:
                 path=self.checkpoint_state_tracking_path,
                 schema=self.checkpoint_state_tracking_schema
             )
-            checkpoint_state_df.show()
             checkpoint_state_df = initial_versions_df.alias("initial").join(
                 checkpoint_state_df.alias("checkpoint"),
                 on=["pipelineId", "targetTable", "viewName"],
@@ -294,7 +289,6 @@ class TableMigrationManager:
                 "COALESCE(checkpoint.currentVersion, initial.initialVersion) AS currentVersion",
                 "COALESCE(false, checkpoint.ready) AS ready"
             )
-            checkpoint_state_df.show()
         else:
             self.logger.debug(
                 "Table Migration - table: %s,"
@@ -334,10 +328,6 @@ class TableMigrationManager:
                     "COALESCE(current.version > checkpoint.version, checkpoint.ready) AS ready"
                 )
             )
-
-        self.logger.debug(
-            "Table Migration - table: %s, checkpoint state df:\n%s", self.target_table_name,
-            checkpoint_state_df.show(truncate=False))
 
         return checkpoint_state_df
 
