@@ -1,4 +1,4 @@
-# Composite action: validate *_main.json dataflow specs using schemas from this repo.
+# Composite action: validate *_main.json and *_main.yaml dataflow specs using schemas from this repo.
 #
 # Example (caller repository workflow):
 #
@@ -29,7 +29,7 @@ branding:
 inputs:
   path:
     description: >
-      Directory or single ``*_main.json`` file to validate, relative to the workflow
+      Directory or single ``*_main.json``, ``*_main.yaml``, or ``*_main.yml`` file to validate, relative to the workflow
       workspace (same semantics as the script's positional argument).
     required: false
     default: '.'
@@ -51,9 +51,9 @@ runs:
       with:
         python-version: '3.13'
 
-    - name: Install jsonschema
+    - name: Install jsonschema and pyyaml
       shell: bash
-      run: python -m pip install jsonschema==4.26.0
+      run: python -m pip install jsonschema==4.26.0 pyyaml==6.0.3
 
     - name: Validate dataflows
       shell: bash

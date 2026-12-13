@@ -5,5 +5,5 @@ contact_links:
     about: Issues related to Databricks and not related to Lakeflow Framework
 
   - name: Lakeflow Framework Documentation
-    url: https://github.com/erik-seefeld_data/dlt_framework/tree/main/docs
+    url: https://databricks-solutions.github.io/lakeflow_framework/
     about: Documentation about Lakeflow Framework

@@ -12,4 +12,9 @@ scratch/**
 !scratch/README.md
 .DS_Store
 **/.DS_Store
-.claude/
+# Contributor AI tooling: tracked wrappers under .claude/ and .cursor/, but per-user
+# settings and local runtime config (workspace profiles, hosts) stay untracked.
+.claude/settings.local.json
+.cursor/local/*
+# Personal agent settings. The real file lives outside the repo; this is a backstop.
+agent.yml

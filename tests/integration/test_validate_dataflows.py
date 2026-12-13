@@ -33,6 +33,28 @@ class TestValidateAllSpecsInBundle:
 
 
 @pytest.mark.skipif(not SAMPLES_DIR.is_dir(), reason="samples/ not present")
+class TestValidateYamlSampleBundle:
+    """Validate every ``*_main.yaml`` under the YAML sample bundle."""
+
+    def test_all_yaml_specs_validate(self):
+        bundle_path = SAMPLES_DIR / "yaml_sample"
+        passed, failed_count, failures = validate_bundle(bundle_path)
+
+        assert passed > 0, "No *_main.yaml files found under yaml_sample"
+        assert failed_count == 0, _format_failure_message("yaml_sample", failures)
+
+    def test_script_exits_zero(self):
+        result = subprocess.run(
+            [sys.executable, str(VALIDATE_SCRIPT_PATH), "samples/yaml_sample/"],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(not SAMPLES_DIR.is_dir(), reason="samples/ not present")
 @pytest.mark.parametrize("bundle_name", JSON_SAMPLE_BUNDLES)
 class TestValidateDataflowsScriptPerBundle:
     """Invoke the CLI against each bundle path (not the full ``samples/`` tree)."""
