@@ -17,6 +17,6 @@ class SourceSql(BaseSourceSql):
 
         sql = substitution_manager.substitute_string(self.rawSql)
 
-        logger.debug(f"Final SQL Statement: {sql}")
+        logger.debug("Final SQL Statement: %s", sql)
 
         return spark.sql(sql)

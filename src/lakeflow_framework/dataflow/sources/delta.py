@@ -68,7 +68,8 @@ class SourceDelta(BaseSourceWithSchemaOnRead):
             pipeline_details = pipeline_config.get_pipeline_details()
             database = f"{pipeline_details.pipeline_catalog}.{pipeline_details.pipeline_schema}"
             full_table_name = f"{database}.{table_name_parts[-1]}"
-            self.logger.debug(f"Prepending table name for setting starting version from 'DLT SETUP' operation: {full_table_name}")
+            self.logger.debug(
+                "Prepending table name for setting starting version from 'DLT SETUP' operation: %s", full_table_name)
 
         history = (spark.sql(f"DESCRIBE HISTORY {full_table_name}")
             .filter(f"operation IN ('{DLT_SETUP_OPERATION}', '{DLT_REFRESH_OPERATION}')")
@@ -85,26 +86,30 @@ class SourceDelta(BaseSourceWithSchemaOnRead):
 
         table_name = f"{self.database}.{self.table}"
 
-        logger.debug(f"Setting up reader for Delta table: {table_name}")
-        logger.debug(f"Reader Config: {read_config}")
+        logger.debug("Setting up reader for Delta table: %s", table_name)
+        logger.debug("Reader Config: %s", read_config)
         
         reader_options = self.readerOptions.copy() if self.readerOptions else {}
         if self.cdfEnabled:
-            logger.debug(f"Enabling Change Data Feed: {table_name}")
+            logger.debug("Enabling Change Data Feed: %s", table_name)
             reader_options["readChangeFeed"] = "true"
             
             if self.startingVersionFromDLTSetup:
-                logger.debug(f"Setting starting version from 'DLT SETUP' operation: {table_name}")
+                logger.debug("Setting starting version from 'DLT SETUP' operation: %s", table_name)
 
                 try:
                     starting_version = self._get_starting_version_from_dlt_setup(spark, table_name)
                     if starting_version is not None:
                         reader_options["startingVersion"] = str(starting_version)
-                        logger.debug(f"Setting starting version to first 'DLT SETUP' since the last full refresh: {starting_version}")
+                        logger.debug(
+                            "Setting starting version to first 'DLT SETUP' since the last full refresh: %s",
+                            starting_version)
                 except Exception as e:
-                    logger.error(f"Starting version could not be set. Error getting starting version from 'DLT SETUP' operation: {e}")
+                    logger.error(
+                        "Starting version could not be set. Error getting starting version from 'DLT SETUP' operation: %s",
+                        e)
 
-        logger.debug(f"Setting up reader for: {table_name}")
+        logger.debug("Setting up reader for: %s", table_name)
         reader = spark.readStream if mode == Mode.STREAM else spark.read
         df = reader.options(**reader_options).table(table_name) if uc_enabled \
             else reader.format("delta").options(**reader_options).load(self.tablePath)
