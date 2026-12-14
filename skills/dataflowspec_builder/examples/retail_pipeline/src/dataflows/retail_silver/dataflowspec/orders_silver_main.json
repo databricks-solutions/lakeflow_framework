@@ -1,0 +1,76 @@
+{
+    "data_flow_id": "orders_silver",
+    "data_flow_group": "retail_silver",
+    "nodes": [
+        {
+            "name": "v_orders_web",
+            "node_type": "source",
+            "source_type": "delta",
+            "config": {
+                "mode": "stream",
+                "database": "{bronze_schema}",
+                "table": "orders_web_bronze",
+                "cdf_enabled": true
+            }
+        },
+        {
+            "name": "v_orders_pos",
+            "node_type": "source",
+            "source_type": "delta",
+            "config": {
+                "mode": "stream",
+                "database": "{bronze_schema}",
+                "table": "orders_pos_bronze",
+                "cdf_enabled": true
+            }
+        },
+        {
+            "name": "v_orders_web_clean",
+            "node_type": "transformation",
+            "transformation_type": "sql",
+            "config": {
+                "sql_statement": "SELECT order_id, customer_id, CAST(order_total AS DECIMAL(12,2)) AS order_total, 'web' AS channel, updated_at FROM STREAM(v_orders_web) WHERE order_id IS NOT NULL"
+            }
+        },
+        {
+            "name": "orders_staging",
+            "node_type": "target",
+            "config": {
+                "database": "{silver_schema}",
+                "table": "orders_staging",
+                "sources": ["v_orders_web_clean", "v_orders_pos"]
+            }
+        },
+        {
+            "name": "v_orders_staging_cdf",
+            "node_type": "source",
+            "source_type": "delta",
+            "config": {
+                "mode": "stream",
+                "database": "{silver_schema}",
+                "table": "orders_staging",
+                "cdf_enabled": true
+            }
+        },
+        {
+            "name": "target_orders_silver",
+            "node_type": "target",
+            "config": {
+                "database": "{silver_schema}",
+                "table": "orders_silver",
+                "schema_path": "orders_schema.json",
+                "table_properties": {
+                    "delta.enableChangeDataFeed": "true"
+                },
+                "cdc_settings": {
+                    "keys": ["order_id"],
+                    "sequence_by": "updated_at",
+                    "scd_type": "2",
+                    "except_column_list": ["updated_at"],
+                    "ignore_null_updates": true
+                },
+                "sources": ["v_orders_staging_cdf"]
+            }
+        }
+    ]
+}

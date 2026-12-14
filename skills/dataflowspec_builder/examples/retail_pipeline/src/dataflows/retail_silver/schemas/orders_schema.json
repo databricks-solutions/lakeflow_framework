@@ -1,0 +1,10 @@
+{
+    "type": "struct",
+    "fields": [
+        {"name": "order_id", "type": "long", "nullable": false, "metadata": {}},
+        {"name": "customer_id", "type": "long", "nullable": true, "metadata": {}},
+        {"name": "order_total", "type": {"type": "decimal", "precision": 12, "scale": 2}, "nullable": true, "metadata": {}},
+        {"name": "channel", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "updated_at", "type": "timestamp", "nullable": false, "metadata": {}}
+    ]
+}

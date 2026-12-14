@@ -1,0 +1,10 @@
+{
+    "expect": [
+        {"name": "customer_id_not_null", "constraint": "customer_id IS NOT NULL", "tag": "completeness", "enabled": true},
+        {"name": "valid_email", "constraint": "email LIKE '%@%.%'", "tag": "validity", "enabled": true}
+    ],
+    "expect_or_drop": [
+        {"name": "valid_country", "constraint": "country_code IN ('AU', 'NZ', 'US', 'GB')", "tag": "validity", "enabled": true}
+    ],
+    "expect_or_fail": []
+}

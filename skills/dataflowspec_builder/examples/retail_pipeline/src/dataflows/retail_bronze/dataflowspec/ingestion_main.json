@@ -1,0 +1,21 @@
+{
+    "template": "cdc_ingestion_template",
+    "parameter_sets": [
+        {
+            "dataFlowId": "products_bronze",
+            "sourceTable": "products_raw",
+            "targetTable": "products_bronze",
+            "schemaPath": "products_schema.json",
+            "keys": ["product_id"],
+            "sequenceBy": "updated_at"
+        },
+        {
+            "dataFlowId": "stores_bronze",
+            "sourceTable": "stores_raw",
+            "targetTable": "stores_bronze",
+            "schemaPath": "stores_schema.json",
+            "keys": ["store_id"],
+            "sequenceBy": "updated_at"
+        }
+    ]
+}

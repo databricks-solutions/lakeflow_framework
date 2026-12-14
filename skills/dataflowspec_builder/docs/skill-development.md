@@ -1,106 +1,79 @@
-# Skill Development Guide
+# Skill Development
 
-How to extend or customize this skill for your own use cases.
+How to change the Data Flow Spec Builder skill and keep it accurate.
 
-## Skill Structure
+## Structure
 
-Agent Skills follow a convention:
-
-```
-skill-directory/
-├── SKILL.md          # Required — the skill definition the agent reads
-├── assets/           # Optional — templates, configs, reference files
-├── references/       # Optional — domain docs, schema references
-├── scripts/          # Optional — automation scripts
-└── examples/         # Optional — working examples for the agent to reference
-```
-
-The `SKILL.md` file is the core. The agent reads it to understand:
-- **When** to activate the skill (trigger phrases)
-- **What** to generate (schemas, templates, examples)
-- **How** to generate it (workflow steps, constraints)
-
-## Customizing for Your Domain
-
-### 1. Update the Examples
-
-Replace the energy-domain examples with your own:
-
-```
-examples/
-├── your-bronze/
-│   ├── dataflowspec/your_bronze_main.json
-│   ├── schemas/your_table_schema.json
-│   └── expectations/your_table_dqe.json
-├── your-silver/
-│   └── dataflowspec/your_silver_main.json
-└── your-gold/
-    └── dataflowspec/your_gold_main.json
+```text
+skills/dataflowspec_builder/
+├── SKILL.md              # Router, workflow, and rules. Keep it short (about 300 lines).
+├── README.md             # Overview page (also published to the docs site)
+├── docs/                 # Guides for people (published)
+├── references/           # Detail the agent loads on demand (not published)
+├── examples/
+│   └── retail_pipeline/  # Complete, validated specs
+├── assets/               # Templates the agent copies
+└── scripts/              # Scaffolder, validators, and deploy helpers
 ```
 
-### 2. Update the References
+`SKILL.md` is loaded every time the skill triggers, so keep it to the workflow, the rules that prevent mistakes, and links. Put field-level detail in `references/`.
 
-Edit `references/energy-domain-mapping.md` to describe your tables and their relationships:
+## Changing the spec format
 
-```markdown
-## Your Domain Tables
+The nodespec schema is the source of truth: `src/lakeflow_framework/schemas/spec_nodespec.json` in the framework repository. When a field changes:
 
-| Table | Description | Key | CDC Pattern |
-|-------|------------|-----|-------------|
-| raw_orders | Customer orders | order_id | SCD1 |
-| raw_products | Product catalog | product_id | SCD2 |
+1. Update `references/nodespec-reference.md` to match the schema.
+2. Update any example or pattern that uses the field.
+3. Update `scripts/validate_specs.py` if it checks the field.
+4. Re-run the validators (below).
+
+See [ADR 0010](https://github.com/databricks-solutions/lakeflow_framework/blob/main/docs/decisions/0010-unified-nodespec-dataflow-spec.md) for the design.
+
+## Adding an example
+
+Examples live in `examples/retail_pipeline/src/dataflows/<group>/`, following the framework layout:
+
+| Folder | Contents |
+|--------|----------|
+| `dataflowspec/` | `*_main.json` specs. The filename must end in `_main`. |
+| `schemas/` | StructType JSON schemas, referenced from specs |
+| `expectations/` | Data quality rules, referenced from `data_quality.expectations_path` |
+
+Use realistic column names and avoid real customer data. The validator only discovers specs under a `dataflows/` path.
+
+## Validating
+
+Run these before opening a pull request:
+
+```bash
+# Standalone structure, wiring, and file-reference checks (no dependencies)
+python skills/dataflowspec_builder/scripts/validate_specs.py skills/dataflowspec_builder/examples/retail_pipeline
+
+# Full JSON schema validation (from the framework repository root)
+python scripts/validate_dataflows.py skills/dataflowspec_builder/examples/retail_pipeline/src/dataflows
 ```
 
-### 3. Add Domain-Specific Expectations
+The scaffold script output is validated the same way:
 
-Create expectation templates for your data quality rules:
-
-```json
-{
-    "expect": [
-        {"name": "valid_order_id", "constraint": "order_id IS NOT NULL", "tag": "completeness"},
-        {"name": "positive_total", "constraint": "order_total > 0", "tag": "range"}
-    ],
-    "expect_or_drop": [
-        {"name": "valid_status", "constraint": "status IN ('pending','shipped','delivered')", "tag": "validity"}
-    ]
-}
+```bash
+python skills/dataflowspec_builder/scripts/scaffold_lakeflow_bundle.py \
+  --name demo_bronze --catalog main --schema demo --pattern basic_1_1 \
+  --tables "raw_a,raw_b" --output-dir /tmp/demo
+python skills/dataflowspec_builder/scripts/validate_specs.py /tmp/demo/demo_bronze
 ```
 
-### 4. Update SKILL.md Triggers
+## Tests
 
-Modify the "When to Use" section to include your domain terminology:
+The skill's unit tests live in `tests/unit/test_dataflowspec_builder_skill.py`. They validate the examples and scaffold output against the framework schemas and check the rules in `SKILL.md`. Run them with:
 
-```markdown
-## When to Use
-
-- User says "generate a Data Flow Spec for orders"
-- User needs CDC ingestion for the e-commerce data platform
-- User asks for order-to-shipment pipeline using Data Flow Specs
+```bash
+pytest tests/unit/test_dataflowspec_builder_skill.py -q
 ```
 
-## Adding New Patterns
+## Guidelines
 
-To add support for a new pattern:
-
-1. Create an example Data Flow Spec in `assets/dataflowspec-templates/`
-2. Add the pattern to the "Patterns" section in `SKILL.md`
-3. Add a corresponding example in `examples/`
-4. Update `references/patterns-guide.md`
-
-## Testing Your Skill
-
-1. Install the skill in your assistant's skills directory (see [Getting Started](getting-started.md))
-2. Open a new chat or notebook session
-3. Test with progressively complex prompts:
-   - Start with: "What patterns does the dataflow-spec-builder support?"
-   - Then: "Generate a simple bronze Data Flow Spec for my_table"
-   - Then: "Create a complete medallion pipeline with templates and DQ"
-
-## Tips for Effective Skills
-
-- **Be specific in SKILL.md** — Include complete JSON schemas, not just descriptions
-- **Include working examples** — Agents learn from examples in the skill directory
-- **Use unique trigger phrases** — Avoid terms that overlap with built-in Databricks features
-- **Add a "When NOT to Use" section** — Helps the agent avoid false positives
-- **Keep the skill focused** — One skill per framework/pattern, not a catch-all
+- **Be specific in `SKILL.md`.** Name the exact keys and link to the reference that defines them.
+- **Do not invent fields.** Every key must exist in the schema. Negative examples are useful: show what is wrong and why.
+- **Keep the skill neutral.** Use generic domains in examples, not a specific customer or industry.
+- **Use no arrows or em dashes in prose.** Follow the repository style in `AGENTS.md`.
+- **Keep docs in sync.** The `docs/` folder and `README.md` are published. Changing them is a docs change, so run the docs checks (`scripts/ci/docs_spelling_check.sh`, `scripts/ci/docs_html_check.sh`).

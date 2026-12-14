@@ -90,8 +90,8 @@ Try this prompt:
 
 The assistant should generate:
 
-1. A `customers_main.json` Data Flow Spec file
-2. A pipeline resource YAML
+1. A `customers_bronze_main.json` nodespec dataflow spec, with a `customers_schema.json` schema and a data quality file if you ask for them
+2. A pipeline resource YAML under `resources/`
 3. A `databricks.yml` configuration
 
 ## Step 5: Deploy the Generated Pipeline
@@ -100,7 +100,14 @@ The assistant should generate:
 cd <generated_bundle_directory>
 databricks bundle validate -t dev
 databricks bundle deploy -t dev
-databricks bundle run -t dev <pipeline_name>
+databricks bundle run -t dev <resource_key>
+```
+
+Use the resource key from `resources/*.yml` (the name under `resources.pipelines`), not the display name.
+
+```bash
+# Optional: run the validators before deploying
+python <skill_folder>/scripts/validate_specs.py .
 ```
 
 ## Troubleshooting

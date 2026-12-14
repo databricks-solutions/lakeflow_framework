@@ -1,0 +1,17 @@
+{
+    "data_flow_id": "sales_summary_gold",
+    "data_flow_group": "retail_gold",
+    "nodes": [
+        {
+            "name": "target_sales_summary",
+            "node_type": "target",
+            "config": {
+                "database": "{gold_schema}",
+                "table": "sales_summary",
+                "table_type": "mv",
+                "comment": "Daily order totals by channel",
+                "sql_statement": "SELECT channel, CAST(updated_at AS DATE) AS order_date, COUNT(*) AS order_count, SUM(order_total) AS total_sales FROM live.orders_silver WHERE __END_AT IS NULL GROUP BY channel, CAST(updated_at AS DATE)"
+            }
+        }
+    ]
+}
