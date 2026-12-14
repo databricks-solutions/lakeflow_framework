@@ -63,7 +63,7 @@ python scripts/scaffold_lakeflow_bundle.py \
 | `multi_source_streaming` | silver | Fan-in of several tables into staging, then SCD2 (needs two or more tables) |
 | `materialized_view` | gold | One materialized view per table |
 
-Add `--format yaml` for YAML specs (needs PyYAML), `--environments dev,prod` for more targets, and `--extensions` for a Python transform stub in `src/local/python/`.
+Add `--format yaml` for YAML specs (needs PyYAML), `--environments dev,prod` for more targets, and `--extensions` for a Python transform stub in `src/python/`.
 
 ## Minimal nodespec example
 
@@ -105,7 +105,7 @@ A complete, validated bundle is in `examples/retail_pipeline/`. Use it as the re
 - **Do not write an empty quarantine.** Omit `quarantine` for no quarantine. `"quarantine": {}` is invalid.
 - **Set `framework.sourcePath` from the variable, with no prefix.** Write `${var.framework_source_path}`. The variable already holds the full `/Workspace/...` path, so adding `/Workspace/` produces `/Workspace//Workspace/...`.
 - **Use the right configuration keys.** Log level is `logLevel`. Operational metadata is `features.operationalMetadataEnabled` in the spec, or `config_flags` on a target. Builder threading is `pipeline_builder_disable_threading` and `override_max_workers`. There is no `parallelization` block.
-- **Put Python modules in `src/local/python/`.** Do not use `src/extensions/`, which was deprecated in v0.13.0.
+- **Put Python modules in `src/python/`.** Do not use `src/extensions/`, which was deprecated in v0.13.0. (`src/local/python/` is the framework's org-wide location and is not used by pipeline bundles.)
 - **Keep secrets out of specs.** Reference them as `${secret.<alias>}`. Do not hard-code credentials, workspace hosts, or profile names in files that will be committed.
 - **Do not invent fields.** The nodespec schema has `additionalProperties: false`, so an unknown key is an error. Check `references/nodespec-reference.md` first. There is no `soft_delete` key: model deletes with `apply_as_deletes`.
 - **Keep materialized views and streaming tables apart.** `cdc_settings`, `table_migration`, and `once` are streaming-table-only. `sql_statement`, `sql_path`, `refresh_policy`, and `private` are materialized-view-only.

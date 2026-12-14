@@ -13,7 +13,7 @@ The [Lakeflow Framework](https://github.com/databricks-solutions/lakeflow_framew
 |    src/dataflows/<group>/schemas/*.json                  |
 |    src/dataflows/<group>/expectations/*.json             |
 |    src/templates/*.json                                  |
-|    src/local/python/*.py        custom transforms        |
+|    src/python/*.py              custom transforms        |
 |    src/pipeline_configs/*_substitutions.json             |
 +----------------------------+-----------------------------+
                              | references

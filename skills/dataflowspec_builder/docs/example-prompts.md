@@ -46,8 +46,8 @@ on order_id, tracking history on order_total and channel.
 ### Stream-static join
 
 ```
-Join the streaming meter_readings table to the static meter_dim table on
-meter_id, and write the result to meter_enriched_silver.
+Join the streaming orders_silver table to the static customers_dim table on
+customer_id, and write the result to orders_enriched_silver.
 ```
 
 **Produces:** a `delta_join` source with the stream and static sides, then a target.
@@ -68,7 +68,7 @@ Add a Python transform that standardises customer addresses before the
 silver target.
 ```
 
-**Produces:** a `transformation` node with `python` type and `config.source`, plus a stub at `src/local/python/<name>_transforms.py` with an `apply_transform(df)` function.
+**Produces:** a `transformation` node with `python` type and `config.source`, plus a stub at `src/python/<name>_transforms.py` with an `apply_transform(df)` function.
 
 ## Gold
 

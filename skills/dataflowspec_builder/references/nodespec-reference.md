@@ -45,7 +45,7 @@ Flow names default to `f_<node name>`. Pin the flow name with the object form if
 
 | Field | Notes |
 |-------|-------|
-| `table` | Required (unless `table_path` is set). Source table name. |
+| `table` | Required. Source table name. |
 | `database` | Schema that holds `table`. |
 | `table_path` | Alternative to `database` and `table`. |
 | `mode` | `stream` (default) or `batch`. |
@@ -108,7 +108,7 @@ Exactly one of `sql_path` or `sql_statement`. Optional `mode`.
 
 Exactly one of `function_path` (a `.py` file) or `python_module` (dotted `module.function`). Optional `source` (upstream node name), `mode`, and `tokens`. The callable is `apply_transform(df)` or `apply_transform(df, tokens)`.
 
-For reusable Python modules, put them in `src/local/python/` in the pipeline bundle and reference them with `python_module`. Do not use `src/extensions/`. That path was deprecated in v0.13.0.
+For reusable Python modules, put them in `src/python/` in the pipeline bundle and reference them with `python_module`. Do not use `src/extensions/`. That path was deprecated in v0.13.0.
 
 ## Target nodes
 
@@ -171,7 +171,7 @@ For `file` sources, `source` needs `path` and `format`. The path may contain a `
 ```json
 "data_quality": {
     "enabled": true,
-    "expectations_path": "expectations/orders_dqe.json",
+    "expectations_path": "orders_dqe.json",
     "quarantine": {
         "mode": "table",
         "target": {

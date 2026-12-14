@@ -92,7 +92,7 @@ def check_nodespec(spec: Dict, spec_path: Path) -> List[str]:
         errors.append("'nodes' must be a non-empty list")
         return errors
 
-    names = [n.get("name") for n in nodes if isinstance(n, dict)]
+    names = [n.get("name") for n in nodes if isinstance(n, dict) and isinstance(n.get("name"), str)]
     duplicates = {n for n in names if names.count(n) > 1}
     for name in sorted(duplicates):
         errors.append(f"duplicate node name '{name}'")
@@ -237,13 +237,14 @@ def main() -> int:
         if form == "legacy":
             print(f"DEPRECATED  {path}  legacy format; see references/legacy-specs.md")
             continue
+        if form == "skipped":
+            print(f"SKIPPED     {path}  {errors[0]}")
+            continue
         if errors:
             failures += 1
             print(f"FAIL        {path} [{form}]")
             for err in errors:
                 print(f"            - {err}")
-        elif form == "skipped":
-            print(f"SKIPPED     {path}")
         else:
             print(f"OK          {path} [{form}]")
     print(f"\n{len(specs)} spec(s) checked, {failures} failed")

@@ -106,6 +106,63 @@ class TestScaffoldOutput:
             assert errors == [], f"{spec.name}: {errors}"
 
 
+def _scaffold(output_dir: Path, *extra: str, name: str = "t_case", pattern: str = "basic_1_1",
+              tables: str = "raw_customers,raw_orders"):
+    cmd = [
+        sys.executable,
+        str(SCRIPTS / "scaffold_lakeflow_bundle.py"),
+        "--name", name,
+        "--catalog", "main",
+        "--schema", "demo",
+        "--pattern", pattern,
+        "--tables", tables,
+        "--output-dir", str(output_dir),
+        *extra,
+    ]
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+class TestScaffoldOptions:
+    def test_use_template_writes_template_and_usage(self, tmp_path: Path):
+        result = _scaffold(tmp_path, "--use-template")
+        assert result.returncode == 0, result.stderr
+        bundle = tmp_path / "t_case"
+        assert (bundle / "src" / "templates" / "t_case_cdc_ingestion.json").exists()
+        usage = bundle / "src" / "dataflows" / "t_case" / "dataflowspec" / "t_case_cdc_ingestion_usage_main.json"
+        assert usage.exists()
+        assert not list((bundle / "src" / "dataflows").rglob("expectations/*_dqe.json"))
+        _, errors = vs.validate_file(usage)
+        assert errors == [], errors
+
+    def test_extensions_stub_goes_under_src_python(self, tmp_path: Path):
+        result = _scaffold(tmp_path, "--extensions")
+        assert result.returncode == 0, result.stderr
+        assert (tmp_path / "t_case" / "src" / "python" / "t_case_transforms.py").exists()
+        assert not (tmp_path / "t_case" / "src" / "local").exists()
+
+    def test_rejects_path_traversal_in_name(self, tmp_path: Path):
+        result = _scaffold(tmp_path, name="../escape")
+        assert result.returncode != 0
+        assert not (tmp_path.parent / "escape").exists()
+
+    def test_rejects_bronze_layer_for_upstream_pattern(self, tmp_path: Path):
+        result = _scaffold(tmp_path, "--layer", "bronze", pattern="stream_static",
+                           tables="orders,customers")
+        assert result.returncode != 0
+        assert "upstream layer" in result.stderr
+        assert "KeyError" not in result.stderr
+
+
+class TestValidateSpecsReporting:
+    def test_skipped_yaml_is_not_a_failure(self, tmp_path: Path, monkeypatch):
+        spec = tmp_path / "dataflows" / "g" / "dataflowspec" / "x_main.yaml"
+        spec.parent.mkdir(parents=True)
+        spec.write_text("name: x\n", encoding="utf-8")
+        monkeypatch.setattr(vs, "validate_file", lambda path: ("skipped", ["YAML needs PyYAML"]))
+        monkeypatch.setattr(sys, "argv", ["validate_specs.py", str(tmp_path)])
+        assert vs.main() == 0
+
+
 class TestSkillRules:
     def test_skill_md_within_line_budget(self):
         lines = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8").splitlines()

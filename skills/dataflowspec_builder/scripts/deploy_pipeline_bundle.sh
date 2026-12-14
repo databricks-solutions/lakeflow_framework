@@ -32,7 +32,7 @@ usage() {
     echo "  --pipeline-name      Resource key to run (auto-detected if single)"
     echo "  --destroy            Destroy bundle instead of deploy"
     echo "  -h, --help           Show help"
-    exit 0
+    exit "${1:-0}"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -43,14 +43,14 @@ while [[ $# -gt 0 ]]; do
         -r|--run) RUN=true; shift ;;
         --pipeline-name) PIPELINE_NAME="$2"; shift 2 ;;
         --destroy) DESTROY=true; shift ;;
-        -h|--help) usage ;;
-        *) echo "Unknown option: $1"; usage ;;
+        -h|--help) usage 0 ;;
+        *) echo "Unknown option: $1"; usage 2 ;;
     esac
 done
 
 if [ -z "$BUNDLE_PATH" ]; then
     echo "Error: --bundle is required"
-    usage
+    usage 2
 fi
 
 if [ ! -d "$BUNDLE_PATH" ]; then
@@ -97,14 +97,14 @@ if $RUN; then
         # bundle run takes the resource key under resources.pipelines, not the
         # display name (the name: field). Read the keys one indent level below
         # "pipelines:" in every resource file.
-        PIPELINE_KEYS=$(for f in resources/*.yml; do
+        PIPELINE_KEYS=$(for f in resources/*.yml resources/*.yaml; do
             [ -f "$f" ] || continue
             awk '
                 /^[[:space:]]*pipelines:[[:space:]]*$/ { in_pipelines = 1; next }
                 in_pipelines && /^    [A-Za-z0-9_-]+:[[:space:]]*$/ {
                     sub(/^    /, ""); sub(/:[[:space:]]*$/, ""); print; next
                 }
-                /^[^[:space:]]/ { in_pipelines = 0 }
+                /^[^[:space:]]/ || /^  [^[:space:]]/ { in_pipelines = 0 }
             ' "$f"
         done)
         KEY_COUNT=$(printf '%s\n' "$PIPELINE_KEYS" | sed '/^$/d' | wc -l | tr -d ' ')

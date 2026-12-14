@@ -26,7 +26,7 @@ The source is an Auto Loader stream. Expectations drop rows that fail the checks
         "cdc_settings": { "keys": ["customer_id"], "sequence_by": "updated_at", "scd_type": "1" },
         "data_quality": {
             "enabled": true,
-            "expectations_path": "expectations/customers_dqe.json",
+            "expectations_path": "customers_dqe.json",
             "quarantine": {
                 "mode": "table",
                 "target": { "table": "customers_quarantine" }

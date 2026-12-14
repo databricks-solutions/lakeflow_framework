@@ -10,7 +10,7 @@ nodespec format (the default):
   template plus parameter sets with --use-template (basic_1_1 only)
 - StructType schema files and data quality expectation files
 - Substitution files for each environment (bronze, silver, and gold tokens)
-- Python transform stubs under src/local/python/ with --extensions
+- Python transform stubs under src/python/ with --extensions
 
 Patterns:
   basic_1_1               Auto Loader ingestion with SCD Type 1 (bronze)
@@ -31,6 +31,7 @@ Requires Python 3.9+. YAML output (--format yaml) also needs PyYAML.
 
 import argparse
 import json
+import re
 from pathlib import Path
 from typing import Dict, List
 
@@ -64,6 +65,9 @@ PATTERNS = {
 
 # Layer that each pattern reads from. Bronze reads landing files or snapshots.
 SOURCE_LAYER = {"silver": "bronze", "gold": "silver"}
+UPSTREAM_READ_PATTERNS = {"stream_static", "multi_source_streaming", "materialized_view"}
+NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
 def tok(name: str) -> str:
@@ -449,7 +453,7 @@ def materialized_view_spec(table: str, group: str, layer: str, fmt: str, dataflo
     write_spec(dataflows / "dataflowspec" / f"{tgt}_main.{fmt}", spec, fmt)
 
 
-def generate_template(base_path: Path, template_name: str, group: str, fmt: str) -> None:
+def generate_template(base_path: Path, template_name: str, group: str, layer: str, fmt: str) -> None:
     """Template definition for basic_1_1 ingestion, used by the parameter sets."""
     template = {
         "name": template_name,
@@ -483,7 +487,7 @@ def generate_template(base_path: Path, template_name: str, group: str, fmt: str)
                     "name": "target_${param.targetTable}",
                     "node_type": "target",
                     "config": {
-                        "database": tok("bronze_schema"),
+                        "database": tok(f"{layer}_schema"),
                         "table": "${param.targetTable}",
                         "table_properties": {"delta.enableChangeDataFeed": "true"},
                         "schema_path": "${param.schemaPath}",
@@ -512,7 +516,7 @@ def generate_template_usage(base_path: Path, template_name: str, group: str, par
 
 def generate_extension_stub(base_path: Path, name: str) -> None:
     """Python transform stub. Specs reference it with python_module."""
-    module_dir = base_path / "src" / "local" / "python"
+    module_dir = base_path / "src" / "python"
     module_dir.mkdir(parents=True, exist_ok=True)
     (module_dir / f"{name}_transforms.py").write_text('''from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
@@ -560,7 +564,7 @@ def scaffold_bundle(args: argparse.Namespace) -> None:
 
     if args.use_template:
         template_name = f"{args.name}_cdc_ingestion"
-        generate_template(base_path, template_name, group, fmt)
+        generate_template(base_path, template_name, group, layer, fmt)
         param_sets = []
         for table in tables:
             tgt = target_name(table, layer)
@@ -573,7 +577,6 @@ def scaffold_bundle(args: argparse.Namespace) -> None:
                 "sequenceBy": "updated_at",
             })
             write_json(dataflows / "schemas" / f"{tgt}_schema.json", table_schema(table))
-            write_json(dataflows / "expectations" / f"{tgt}_dqe.json", generate_expectations_file(table))
         generate_template_usage(base_path, template_name, group, param_sets, fmt)
     elif pattern == "basic_1_1":
         for table in tables:
@@ -665,7 +668,7 @@ Examples:
         action="store_true",
         help="Generate one template plus parameter sets (basic_1_1 only)",
     )
-    parser.add_argument("--extensions", action="store_true", help="Include a Python transform stub in src/local/python/")
+    parser.add_argument("--extensions", action="store_true", help="Include a Python transform stub in src/python/")
     parser.add_argument("--output-dir", default=".", help="Output directory (default: current directory)")
 
     args = parser.parse_args()
@@ -682,6 +685,15 @@ Examples:
         except ImportError:
             parser.error("--format yaml needs PyYAML. Install it with: pip install pyyaml")
 
+    if not NAME_PATTERN.match(args.name):
+        parser.error("--name must start with a letter and contain only letters, digits, '_' or '-'")
+    for value in [t.strip() for t in args.tables.split(",") if t.strip()] + [
+            e.strip() for e in args.environments.split(",") if e.strip()]:
+        if not IDENTIFIER_PATTERN.match(value):
+            parser.error(f"'{value}' must start with a letter and contain only letters, digits, or '_'")
+    layer = args.layer or PATTERNS[args.pattern]["layer"]
+    if args.pattern in UPSTREAM_READ_PATTERNS and layer not in SOURCE_LAYER:
+        parser.error(f"--pattern {args.pattern} reads from an upstream layer, so --layer must be silver or gold")
     scaffold_bundle(args)
 
 

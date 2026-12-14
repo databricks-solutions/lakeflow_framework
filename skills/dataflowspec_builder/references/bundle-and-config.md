@@ -32,7 +32,7 @@ my_pipeline/
         └── <env>_substitutions.json # tokens per environment
 ```
 
-Spec paths are relative to their folder: `schema_path` to `schemas/`, `expectations_path` to `expectations/`, and `sql_path` to `dml/`. Reusable Python modules go in `src/local/python/` and are referenced with `python_module`. The validator only discovers specs under a `dataflows/` directory, so keep specs there.
+Spec paths are relative to their folder: `schema_path` to `schemas/`, `expectations_path` to `expectations/`, and `sql_path` to `dml/`. Reusable Python modules go in `src/python/` and are referenced with `python_module`. The validator only discovers specs under a `dataflows/` directory, so keep specs there.
 
 A working example is in `examples/retail_pipeline/` in this skill.
 
@@ -206,7 +206,7 @@ databricks bundle destroy -t dev   # cleanup only
 
 Use `scripts/deploy_pipeline_bundle.sh` to validate, deploy, and optionally run in one step. It takes the resource key from the pipeline resource file, which is the value `bundle run` needs.
 
-Check the spec before deploying. Run the validator on the bundle's `src/dataflows` folder (see `SKILL.md`, Step 5).
+Check the spec before deploying. Run the validator on the bundle's `src/dataflows` folder (see `SKILL.md`, Step 6).
 
 ## Versioning
 
