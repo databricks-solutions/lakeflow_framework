@@ -12,15 +12,17 @@ Writes:
 - src/pipeline_configs/<env>_substitutions.json (one per environment)
 
 Token naming (defaults, overridable in the substitution files):
-- <layer>_schema = <catalog>.<schema>_<layer>, with _<env> appended for
-  non-default environments
+- <layer>_schema = <catalog>.<schema>_<layer>
 - landing_path = /Volumes/<catalog>/<schema>/landing
 - checkpoint_path = /Volumes/<catalog>/<schema>/checkpoints
+Token names are identical across environments and never carry environment
+names. Environment isolation is typically driven by the catalog (or workspace)
+in each <env>_substitutions.json, not by suffixing schema or path names.
 
 Usage:
     python scaffold_lakeflow_bundle.py \\
         --name retail --catalog main --schema retail \\
-        --layer bronze --environments dev,prod \\
+        --layer bronze --environments dev,test,prod \\
         --workspace-host "https://<your-workspace>.cloud.databricks.com"
 
 Requires Python 3.9+. Does not contact Databricks.
@@ -120,10 +122,9 @@ def pipeline_yml(pipeline_name: str, group: str) -> str:
 """
 
 
-def substitutions(catalog: str, schema: str, env: str) -> Dict:
-    suffix = "" if env == "dev" else f"_{env}"
+def substitutions(catalog: str, schema: str) -> Dict:
     tokens = {
-        f"{layer}_schema": f"{catalog}.{schema}_{layer}{suffix}" for layer in LAYERS
+        f"{layer}_schema": f"{catalog}.{schema}_{layer}" for layer in LAYERS
     }
     tokens["landing_path"] = f"/Volumes/{catalog}/{schema}/landing"
     tokens["checkpoint_path"] = f"/Volumes/{catalog}/{schema}/checkpoints"
@@ -139,7 +140,11 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     parser.add_argument("--catalog", required=True, help="Unity Catalog name")
     parser.add_argument("--schema", required=True, help="Base schema name. Layer schemas are derived from it.")
     parser.add_argument("--layer", choices=LAYERS, default="bronze", help="Default medallion layer (default: bronze)")
-    parser.add_argument("--environments", default="dev", help="Comma-separated environments; first is default (default: dev)")
+    parser.add_argument(
+        "--environments",
+        default="dev,test,prod",
+        help="Comma-separated environments; first is default (default: dev,test,prod)",
+    )
     parser.add_argument("--workspace-host", default=DEFAULT_WORKSPACE_HOST, help="Databricks workspace URL")
     parser.add_argument(
         "--framework-path",
@@ -179,7 +184,7 @@ def scaffold(args: argparse.Namespace) -> Path:
     for env in envs:
         write_text(
             base / "src" / "pipeline_configs" / f"{env}_substitutions.json",
-            json.dumps(substitutions(args.catalog, args.schema, env), indent=4) + "\n",
+            json.dumps(substitutions(args.catalog, args.schema), indent=4) + "\n",
         )
     return base
 

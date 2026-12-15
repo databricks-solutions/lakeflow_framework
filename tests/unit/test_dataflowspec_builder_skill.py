@@ -71,17 +71,18 @@ class TestExampleSpecs:
         assert ok, errors
 
 
-def _scaffold(output_dir: Path, *extra: str, name: str = "retail", environments: str = "dev,prod"):
+def _scaffold(output_dir: Path, *extra: str, name: str = "retail", environments: str | None = None):
     cmd = [
         sys.executable,
         str(SCRIPTS / "scaffold_lakeflow_bundle.py"),
         "--name", name,
         "--catalog", "main",
         "--schema", "retail",
-        "--environments", environments,
         "--output-dir", str(output_dir),
         *extra,
     ]
+    if environments is not None:
+        cmd.extend(["--environments", environments])
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
@@ -96,14 +97,16 @@ class TestScaffoldBoilerplate:
             "resources/retail_pipeline.yml",
             "src/pipeline_configs/dev_substitutions.json",
             "src/pipeline_configs/prod_substitutions.json",
+            "src/pipeline_configs/test_substitutions.json",
         ]
 
     def test_databricks_yml_parses_with_one_target_per_environment(self, tmp_path: Path):
         _scaffold(tmp_path)
         bundle = yaml.safe_load((tmp_path / "retail" / "databricks.yml").read_text(encoding="utf-8"))
         assert bundle["bundle"]["name"] == "retail"
-        assert set(bundle["targets"]) == {"dev", "prod"}
+        assert set(bundle["targets"]) == {"dev", "test", "prod"}
         assert bundle["targets"]["dev"]["default"] is True
+        assert bundle["targets"]["test"]["default"] is False
         assert bundle["targets"]["prod"]["default"] is False
 
     def test_pipeline_resource_parses_and_filters_to_the_group(self, tmp_path: Path):
@@ -116,13 +119,14 @@ class TestScaffoldBoilerplate:
     def test_substitution_tokens_follow_naming_standard(self, tmp_path: Path):
         _scaffold(tmp_path)
         dev = json.loads((tmp_path / "retail" / "src" / "pipeline_configs" / "dev_substitutions.json").read_text())
+        test = json.loads((tmp_path / "retail" / "src" / "pipeline_configs" / "test_substitutions.json").read_text())
         prod = json.loads((tmp_path / "retail" / "src" / "pipeline_configs" / "prod_substitutions.json").read_text())
         assert dev["tokens"]["bronze_schema"] == "main.retail_bronze"
         assert dev["tokens"]["silver_schema"] == "main.retail_silver"
         assert dev["tokens"]["gold_schema"] == "main.retail_gold"
-        assert prod["tokens"]["bronze_schema"] == "main.retail_bronze_prod"
-        assert set(dev["tokens"]) == set(prod["tokens"])
         assert dev["tokens"]["landing_path"] == "/Volumes/main/retail/landing"
+        assert dev["tokens"]["checkpoint_path"] == "/Volumes/main/retail/checkpoints"
+        assert dev["tokens"] == test["tokens"] == prod["tokens"]
 
     def test_framework_path_override_applies_to_every_target(self, tmp_path: Path):
         override = "/Workspace/Shared/lff/src"

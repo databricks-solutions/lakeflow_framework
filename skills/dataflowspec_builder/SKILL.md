@@ -40,7 +40,7 @@ Ask only for what you cannot infer from the prompt, an attached requirements/tec
 | Pattern | Infer | See `references/patterns.md` |
 | `catalog`, `schema` | Required for new bundle / deploy | Unity Catalog location |
 | `layer` | From the pattern | `bronze`, `silver`, or `gold` (scaffold default: `bronze`) |
-| `environments` | `dev` | Comma-separated, first is the default target |
+| `environments` | `dev,test,prod` | Comma-separated, first is the default target |
 | `framework_source_path` | `/Workspace/Users/${var.owner}/.bundle/lakeflow_framework/<env>/current/files/src` | Full path to the deployed framework `src` folder |
 | Spec format | `json` | `yaml` also supported (for example by the user's team standard) |
 
@@ -63,10 +63,10 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 
 ## Workflow
 
-1. **Intake requirements.** From the prompt, requirements doc, or technical spec, extract sources (type, format/table, mode), keys and sequence columns, transformations, target tables (layer, SCD type, deletes), DQ rules, and quarantine. Flag gaps or ambiguities instead of inventing columns or business keys.
+1. **Intake requirements.** From the prompt, requirements doc, technical spec, or a live Unity Catalog schema, extract sources (type, format/table, mode), keys and sequence columns, transformations, target tables (layer, SCD type, deletes), DQ rules, and quarantine. If the user points at a live catalog or schema, **ask for confirmation first** (including which workspace, profile, or SQL warehouse to use) before running any query. Flag gaps or ambiguities instead of inventing columns or business keys.
 2. **Pick the pattern.** Match each flow to a pattern in `references/patterns.md`. Use the smallest shape that does the job.
 3. **Write nodespec specs.** One file per target table in `src/dataflows/<group>/dataflowspec/<name>_main.json` (or `.yaml`). For field details, load `references/nodespec-reference.md`.
-4. **Write schemas and expectations.** Schemas go in `src/dataflows/<group>/schemas/` (StructType JSON or DDL). Expectations go in `src/dataflows/<group>/expectations/`. Get real columns from the source in this order: (a) if the source tables are reachable in a workspace, read their schema with `DESCRIBE TABLE` through a SQL warehouse or the Databricks CLI and convert it to StructType JSON; (b) otherwise use the columns in the requirements or technical spec. In both cases, list any column, key, or sequence column that is not confirmed by the source as an assumption for the user to confirm. Never use placeholder columns.
+4. **Write schemas and expectations.** Schemas go in `src/dataflows/<group>/schemas/` (StructType JSON or DDL). Expectations go in `src/dataflows/<group>/expectations/`. Get real columns from the source in this order: (a) if source tables are reachable in a workspace and the user confirms querying it, read their schema with `DESCRIBE TABLE` through a SQL warehouse or the Databricks CLI and convert it to StructType JSON; (b) otherwise use the columns in the requirements or technical spec. Never query a workspace without asking first. In both cases, list any column, key, or sequence column that is not confirmed by the source as an assumption for the user to confirm. Never use placeholder columns.
 5. **Write or update bundle files.** For a new bundle, run the scaffold script (see below), which writes `databricks.yml`, the pipeline resource, and the substitution files. Then set `workspace.host` for each target. For an existing bundle, reuse its substitution tokens and group layout, and add new tokens only when needed. Load `references/bundle-and-config.md`.
 6. **Validate before deploying.** Run `python scripts/validate_specs.py <path>` (no dependencies). If the framework repository is available, also run `python scripts/validate_dataflows.py <path>/src/dataflows` from its root, which checks against the framework's JSON schemas. Fix every failure before going on.
 7. **Deploy (optional).** `databricks bundle validate -t <env>`, then `databricks bundle deploy -t <env>`, then `databricks bundle run -t <env> <resource_key>`. Or run `scripts/deploy_pipeline_bundle.sh -b <bundle> -t <env> -r`.
@@ -78,7 +78,7 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 ```bash
 python scripts/scaffold_lakeflow_bundle.py \
   --name retail --catalog main --schema retail \
-  --layer bronze --environments dev,prod \
+  --layer bronze --environments dev,test,prod \
   --workspace-host "https://<your-workspace>.cloud.databricks.com"
 ```
 
