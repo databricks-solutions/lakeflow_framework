@@ -2,7 +2,7 @@
 
 A complete bronze, silver, and gold bundle built from nodespec specs. The source is `examples/retail_pipeline/` in the skill folder. Use it as the reference for layout and for how the pieces fit together.
 
-The specs are validated against the framework's JSON schemas (`validate_dataflows.py`) and by the skill's standalone checker (`validate_specs.py`). They have not been deployed to a workspace from this repository, so treat the first deployment in your own workspace as your test.
+The specs are validated against the framework's JSON schemas (`validate_dataflows.py`). They have not been deployed to a workspace from this repository, so treat the first deployment in your own workspace as your test.
 
 ## Layers
 
@@ -61,7 +61,7 @@ A materialized view reads only the current rows of the SCD2 table (`__END_AT IS 
 The example folder holds the dataflow specs, schemas, expectations, and one template only. It has no `databricks.yml`, resource file, or substitutions. To run it:
 
 ```bash
-python scripts/validate_specs.py examples/retail_pipeline
+python <framework_checkout>/scripts/validate_dataflows.py examples/retail_pipeline/src/dataflows
 ```
 
 To deploy, add `databricks.yml`, a pipeline resource file, and substitutions around `src/`. The scaffold script (`scripts/scaffold_lakeflow_bundle.py`) writes `databricks.yml`, the pipeline resource, and substitutions for a new bundle. Adjust the names to match `src/`. The skill's `references/bundle-and-config.md` lists the required files and path rules.

@@ -2,7 +2,7 @@
 Unit tests for the dataflow-spec-builder skill assets.
 
 Checks that the skill's examples validate against the framework JSON schemas,
-that the standalone checker agrees, that the scaffolder writes valid bundle
+that the scaffold script writes valid bundle
 boilerplate, and that the rules in SKILL.md (line budget, path prefixes, no
 empty quarantine) hold.
 """
@@ -36,7 +36,6 @@ def _load_module(name: str, path: Path):
 
 
 vd = _load_module("validate_dataflows", PROJECT_ROOT / "scripts" / "validate_dataflows.py")
-vs = _load_module("validate_specs", SCRIPTS / "validate_specs.py")
 scaffold = _load_module("scaffold_lakeflow_bundle", SCRIPTS / "scaffold_lakeflow_bundle.py")
 
 
@@ -58,11 +57,6 @@ class TestExampleSpecs:
         schema = vd.get_schema_path(PROJECT_ROOT, vd.detect_spec_form(vd.load_spec_file(spec)))
         ok, errors, _ = vd.validate_file(spec, schema)
         assert ok, errors
-
-    def test_example_passes_standalone_checker(self):
-        for spec in _example_specs():
-            _, errors = vs.validate_file(spec)
-            assert errors == [], f"{spec.name}: {errors}"
 
     def test_example_template_is_a_valid_template_definition(self):
         template = EXAMPLE_ROOT / "src" / "templates" / "cdc_ingestion_template.json"
@@ -151,16 +145,6 @@ class TestScaffoldBoilerplate:
         result = _scaffold(tmp_path, environments="dev;prod")
         assert result.returncode != 0
         assert "environment" in result.stderr
-
-
-class TestValidateSpecsReporting:
-    def test_skipped_yaml_is_not_a_failure(self, tmp_path: Path, monkeypatch):
-        spec = tmp_path / "dataflows" / "g" / "dataflowspec" / "x_main.yaml"
-        spec.parent.mkdir(parents=True)
-        spec.write_text("name: x\n", encoding="utf-8")
-        monkeypatch.setattr(vs, "validate_file", lambda path: ("skipped", ["YAML needs PyYAML"]))
-        monkeypatch.setattr(sys, "argv", ["validate_specs.py", str(tmp_path)])
-        assert vs.main() == 0
 
 
 class TestSkillRules:

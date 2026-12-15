@@ -106,8 +106,8 @@ databricks bundle run -t dev <resource_key>
 Use the resource key from `resources/*.yml` (the name under `resources.pipelines`), not the display name.
 
 ```bash
-# Optional: run the validators before deploying
-python <skill_folder>/scripts/validate_specs.py .
+# Optional: schema validation, from a framework repository checkout
+python <framework_checkout>/scripts/validate_dataflows.py ./src/dataflows
 ```
 
 ## Troubleshooting

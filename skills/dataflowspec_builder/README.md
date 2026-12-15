@@ -71,7 +71,7 @@ The scaffold script writes `databricks.yml`, the pipeline resource, and the subs
 ### 4. Validate and deploy
 
 ```bash
-python scripts/validate_specs.py retail_bronze
+python <framework_checkout>/scripts/validate_dataflows.py retail_bronze/src/dataflows
 databricks bundle validate -t dev
 databricks bundle deploy -t dev
 ```
@@ -105,7 +105,6 @@ skills/dataflowspec_builder/
 │   └── substitution-templates/
 └── scripts/
     ├── scaffold_lakeflow_bundle.py   # Write bundle boilerplate (databricks.yml, resource, substitutions)
-    ├── validate_specs.py             # Structure and wiring checks, no dependencies
     ├── deploy_pipeline_bundle.sh     # Validate, deploy, and optionally run
     └── deploy_framework.sh           # Deploy the framework bundle
 ```

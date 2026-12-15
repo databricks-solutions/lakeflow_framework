@@ -149,7 +149,7 @@ with dev and prod environments. [attach the doc]
 Check the retail_bronze bundle for problems before I deploy it.
 ```
 
-**Produces:** the output of `scripts/validate_specs.py` with any failures explained and fixed. If the framework repository is available, it also runs `validate_dataflows.py` against the JSON schemas.
+**Produces:** the output of the framework's `scripts/validate_dataflows.py` against the JSON schemas, with any failures explained and fixed. If no framework checkout is available, it asks for the path. It also checks `sources` wiring and file references by hand, because the validator does not check them yet.
 
 ### Filtered deployment
 

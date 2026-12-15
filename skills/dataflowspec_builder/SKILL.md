@@ -68,7 +68,7 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 3. **Write nodespec specs.** One file per target table in `src/dataflows/<group>/dataflowspec/<name>_main.json` (or `.yaml`). For field details, load `references/nodespec-reference.md`.
 4. **Write schemas and expectations.** Schemas go in `src/dataflows/<group>/schemas/` (StructType JSON or DDL). Expectations go in `src/dataflows/<group>/expectations/`. Get real columns from the source in this order: (a) if source tables are reachable in a workspace and the user confirms querying it, read their schema with `DESCRIBE TABLE` through a SQL warehouse or the Databricks CLI and convert it to StructType JSON; (b) otherwise use the columns in the requirements or technical spec. Never query a workspace without asking first. In both cases, list any column, key, or sequence column that is not confirmed by the source as an assumption for the user to confirm. Never use placeholder columns.
 5. **Write or update bundle files.** For a new bundle, run the scaffold script (see below), which writes `databricks.yml`, the pipeline resource, and the substitution files. Then set `workspace.host` for each target. For an existing bundle, reuse its substitution tokens and group layout, and add new tokens only when needed. Load `references/bundle-and-config.md`.
-6. **Validate before deploying.** Run `python scripts/validate_specs.py <path>` (no dependencies). If the framework repository is available, also run `python scripts/validate_dataflows.py <path>/src/dataflows` from its root, which checks against the framework's JSON schemas. Fix every failure before going on.
+6. **Validate before deploying.** Run `python scripts/validate_dataflows.py <path>/src/dataflows` from a framework repository checkout. It checks every spec against the framework's JSON schemas. If no checkout is available, ask the user for its path. If they have none, say that schema validation was not run. The framework validator does not yet check wiring or file references, so check these by hand: every target `sources` entry names a node in the same spec, and every `schema_path`, `expectations_path`, and `sql_path` file exists. Fix every failure before going on.
 7. **Deploy (optional).** `databricks bundle validate -t <env>`, then `databricks bundle deploy -t <env>`, then `databricks bundle run -t <env> <resource_key>`. Or run `scripts/deploy_pipeline_bundle.sh -b <bundle> -t <env> -r`.
 
 ## Scaffold a starting bundle
@@ -141,11 +141,10 @@ A complete, validated bundle is in `examples/retail_pipeline/`. Use it as the re
 
 | Check | Command | Needs |
 |-------|---------|-------|
-| Structure, wiring, file references, quarantine and table-setting rules | `python scripts/validate_specs.py <bundle>` | Python only |
 | Full JSON schema validation | `python scripts/validate_dataflows.py <bundle>/src/dataflows` (from the framework repository root) | Framework repository, `jsonschema` |
 | Bundle definition | `databricks bundle validate -t <env>` | Databricks CLI |
 
-Do not claim a spec is deployable until the first two checks pass.
+Do not claim a spec is deployable until the schema check passes, `databricks bundle validate` passes, and you have checked wiring and file references by hand (Step 6).
 
 ## Legacy specs
 

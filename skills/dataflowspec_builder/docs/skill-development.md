@@ -24,8 +24,7 @@ The nodespec schema is the source of truth: `src/lakeflow_framework/schemas/spec
 
 1. Update `references/nodespec-reference.md` to match the schema.
 2. Update any example or pattern that uses the field.
-3. Update `scripts/validate_specs.py` if it checks the field.
-4. Re-run the validators (below).
+3. Re-run the validators (below).
 
 See [ADR 0010](https://github.com/databricks-solutions/lakeflow_framework/blob/main/docs/decisions/0010-unified-nodespec-dataflow-spec.md) for the design.
 
@@ -46,20 +45,11 @@ Use realistic column names and avoid real customer data. The validator only disc
 Run these before opening a pull request:
 
 ```bash
-# Standalone structure, wiring, and file-reference checks (no dependencies)
-python skills/dataflowspec_builder/scripts/validate_specs.py skills/dataflowspec_builder/examples/retail_pipeline
-
 # Full JSON schema validation (from the framework repository root)
 python scripts/validate_dataflows.py skills/dataflowspec_builder/examples/retail_pipeline/src/dataflows
 ```
 
-The scaffold script writes bundle boilerplate only, so validate the specs you add to it:
-
-```bash
-python skills/dataflowspec_builder/scripts/scaffold_lakeflow_bundle.py \
-  --name demo --catalog main --schema demo --output-dir /tmp/demo
-python skills/dataflowspec_builder/scripts/validate_specs.py /tmp/demo/demo
-```
+The validator does not check `sources` wiring or file references yet, so check those by hand for the examples you change.
 
 ## Tests
 

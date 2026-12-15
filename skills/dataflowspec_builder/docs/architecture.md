@@ -58,10 +58,9 @@ A target with `table_type: "mv"` and a `sql_statement` computes a pre-aggregated
 ## Build and Run Flow
 
 1. The agent (or you) writes specs, schemas, expectations, and the bundle files.
-2. `scripts/validate_specs.py` checks structure, wiring, and file references.
-3. `scripts/validate_dataflows.py`, from the framework repository, validates against the JSON schemas.
-4. `databricks bundle validate`, `deploy`, and `run` push the bundle and start the pipeline.
-5. The framework builds the SDP pipeline from the specs and runs it.
+2. `scripts/validate_dataflows.py`, from the framework repository, validates against the JSON schemas. Wiring and file references are checked by hand until the validator covers them.
+3. `databricks bundle validate`, `deploy`, and `run` push the bundle and start the pipeline.
+4. The framework builds the SDP pipeline from the specs and runs it.
 
 ## Skill Architecture
 
@@ -81,7 +80,7 @@ Assistant reads SKILL.md (workflow, rules, router)
     |
     v
 Assistant generates specs, schemas, expectations, and bundle files,
-then runs scripts/validate_specs.py before recommending deployment.
+then runs the framework's scripts/validate_dataflows.py before recommending deployment.
 ```
 
 `SKILL.md` is the entry point. It stays short and points to `references/` for detail, so the assistant loads only what the task needs.

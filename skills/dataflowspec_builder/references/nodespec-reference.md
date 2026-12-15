@@ -1,6 +1,6 @@
 # Nodespec Reference
 
-Field reference for `nodespec` Data Flow Specs. The authoritative schema is `src/lakeflow_framework/schemas/spec_nodespec.json` in the framework repository. Use this file to pick fields. Validate the final spec with `scripts/validate_specs.py` and the framework validator (see `bundle-and-config.md`).
+Field reference for `nodespec` Data Flow Specs. The authoritative schema is `src/lakeflow_framework/schemas/spec_nodespec.json` in the framework repository. Use this file to pick fields. Validate the final spec with the framework validator, `scripts/validate_dataflows.py` (see `bundle-and-config.md`).
 
 ## Spec envelope
 

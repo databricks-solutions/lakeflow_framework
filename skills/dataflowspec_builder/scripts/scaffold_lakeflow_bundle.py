@@ -4,7 +4,7 @@ Lakeflow Framework Pipeline Bundle Scaffolder (boilerplate only)
 
 Writes the fixed parts of a pipeline bundle. It does not write Data Flow
 Specs, schemas, or expectations. The agent writes those from the user's
-requirements, and validates them with validate_specs.py.
+requirements, and validates them with the framework's validate_dataflows.py.
 
 Writes:
 - databricks.yml (bundle, variables, one target per environment)
@@ -196,7 +196,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print("Next steps:")
     print("  1. Set workspace.host in databricks.yml for each target")
     print("  2. Write Data Flow Specs under src/dataflows/" + args.name + "/ from the requirements")
-    print(f"  3. Validate: python <skill>/scripts/validate_specs.py {base}")
+    print(f"  3. Validate: python <framework>/scripts/validate_dataflows.py {base}/src/dataflows")
     print(f"  4. Deploy: cd {base} && databricks bundle deploy -t {args.environments[0]}")
     return 0
 
