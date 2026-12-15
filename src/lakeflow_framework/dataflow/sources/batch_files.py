@@ -25,8 +25,8 @@ class SourceBatchFiles(BaseSourceWithSchemaOnRead):
         spark = self.spark
         logger = self.logger
 
-        logger.debug(f"Batch File Source: Reading {self.format} file from {source_path}")
-        logger.debug(f"Batch File Source: Reader Config: {read_config}")
+        logger.debug("Batch File Source: Reading %s file from %s", self.format, source_path)
+        logger.debug("Batch File Source: Reader Config: %s", read_config)
         
         reader = spark.read.format(self.format).options(**reader_options)
         df = reader.schema(self.schema_struct).load(source_path) \

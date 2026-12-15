@@ -357,7 +357,7 @@ class NodespecSpecTransformer(BaseSpecTransformer):
         if not inputs:  # only valid for snapshot CDC targets (snapshot reads its source directly)
             snap = cfg.get("cdc_snapshot_settings") or {}
             if not snap:
-                self.logger.warning(f"Target '{name}' has no inputs, skipping")
+                self.logger.warning("Target '%s' has no inputs, skipping", name)
                 return counter
 
             # A snapshot target reads its source directly — the SDP
@@ -412,7 +412,7 @@ class NodespecSpecTransformer(BaseSpecTransformer):
             else:
                 source_view, views = self._views_for(view)
                 if not source_view:
-                    self.logger.warning(f"Could not determine source view for target '{name}' input '{view}'")
+                    self.logger.warning("Could not determine source view for target '%s' input '%s'", name, view)
                     continue
                 flow = {"flowType": ftype, "flowDetails": {"sourceView": source_view, "targetTable": target_ref},
                         "enabled": enabled}

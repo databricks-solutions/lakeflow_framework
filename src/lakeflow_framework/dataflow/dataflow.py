@@ -114,8 +114,8 @@ class DataFlow:
             if self.dataflow_spec.targetFormat in SinkType.__dict__.values()
             else getattr(self.target_details, 'table')
         )
-        self.logger.info(f"Initializing DataFlow for target schema: {self.target_database}, {log_target}")
-        self.logger.debug(f"Target Details: {self.target_details.__dict__}")
+        self.logger.info("Initializing DataFlow for target schema: %s, %s", self.target_database, log_target)
+        self.logger.debug("Target Details: %s", self.target_details.__dict__)
 
     def _init_cdc_settings(self):
         """init CDC settings."""
@@ -161,7 +161,7 @@ class DataFlow:
             if self.expectations is None:
                 raise RuntimeError("Expectations object is None and not initialized correctly in Dataflow!")
             
-            self.logger.debug(f"Expectations Object: {self.expectations.__dict__}")
+            self.logger.debug("Expectations Object: %s", self.expectations.__dict__)
             self.expectations_clause = self.expectations.get_expectations()
 
     def _init_quarantine(self):
@@ -218,8 +218,8 @@ class DataFlow:
             f"Flow Group: {self.dataflow_spec.dataFlowGroup}\n"
             f"Target: {log_target}")
         self.logger.info(log_msg)
-        self.logger.debug(f"Pipeline Details: {self.pipeline_details}")
-        self.logger.debug(f"Dataflow Specification: {self.dataflow_spec.__dict__}")
+        self.logger.debug("Pipeline Details: %s", self.pipeline_details)
+        self.logger.debug("Dataflow Specification: %s", self.dataflow_spec.__dict__)
 
         expectations = self.expectations_clause
 

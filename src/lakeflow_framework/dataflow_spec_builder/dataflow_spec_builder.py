@@ -175,11 +175,16 @@ class DataflowSpecBuilder:
         """
         self.logger.info(
             "Dataflow Spec Builder - Commencing Build, Settings:\n"
-            f"    Dataflow Path: {self.dataflow_path}\n"
-            f"    Max Workers: {self.max_workers}\n"
-            f"    Filters: {json.dumps(self.filters, indent=8)}\n"
-            f"    Ignore Validation Errors: {self.ignore_validation_errors}\n"
-            f"    Global Dataflow Spec Version (optional): {self.global_dataflow_spec_version}"
+            "    Dataflow Path: %s\n"
+            "    Max Workers: %s\n"
+            "    Filters: %s\n"
+            "    Ignore Validation Errors: %s\n"
+            "    Global Dataflow Spec Version (optional): %s",
+            self.dataflow_path,
+            self.max_workers,
+            json.dumps(self.filters, indent=8),
+            self.ignore_validation_errors,
+            self.global_dataflow_spec_version
         )
 
         self.logger.info("Reading and filtering dataflow specs...")
@@ -260,7 +265,7 @@ class DataflowSpecBuilder:
             return missing_metadata
 
         if self.filter_files:
-            self.logger.info(f"Loading dataflow specifications by file filters: {self.filters}")
+            self.logger.info("Loading dataflow specifications by file filters: %s", self.filters)
             # Convert filter paths to full file paths and load data
             for filter_path in self.filter_files:
 
@@ -276,7 +281,7 @@ class DataflowSpecBuilder:
             suffixes = utility.get_format_suffixes(self.spec_file_format, "main_spec")
             suffixes.extend(utility.get_format_suffixes(self.spec_file_format, "flow_group"))
 
-            self.logger.info(f"Loading {self.spec_file_format.upper()} dataflow specifications recursively...")
+            self.logger.info("Loading %s dataflow specifications recursively...", self.spec_file_format.upper())
             categorized_files = utility.get_data_from_files_parallel(
                 path=self.dataflow_path,
                 file_format=self.spec_file_format,
@@ -304,7 +309,7 @@ class DataflowSpecBuilder:
                     f"Valid formats are: {valid_formats}"
                 )
             else:
-                self.logger.info(f"Found {len(main_files_data)} main spec files.")
+                self.logger.info("Found %s main spec files.", len(main_files_data))
             
             # Process all specs in one pass: expand templates, extract regular specs
             main_specs = {}
@@ -341,7 +346,7 @@ class DataflowSpecBuilder:
         if not self.ignore_validation_errors and metadata_validation_errors:
             raise ValueError(f"Dataflow Spec Metadata Validation Errors:\n{json.dumps(metadata_validation_errors, indent=2)}")
 
-        self.logger.info(f"Loaded {len(main_specs)} dataflow specifications.")
+        self.logger.info("Loaded %s dataflow specifications.", len(main_specs))
 
         return main_specs, flow_specs
 
@@ -375,7 +380,8 @@ class DataflowSpecBuilder:
                         raise ValueError(message)
                 
                 # Merge flow groups
-                self.logger.info(f"Merging flow group files for dataflow: '{dataflow_id}'. Flow Group IDs: {new_ids}")
+                self.logger.info(
+                    "Merging flow group files for dataflow: '%s'. Flow Group IDs: %s", dataflow_id, new_ids)
                 if not existing_flow_groups:
                     spec_data[self.Keys.FLOW_GROUPS] = new_flow_groups
                 else:
@@ -496,7 +502,7 @@ class DataflowSpecBuilder:
 
         self.validation_errors.update(validation_errors)
         if validation_errors:
-            self.logger.warning(f"Invalid dataflow spec files found:\n{validation_errors}")
+            self.logger.warning("Invalid dataflow spec files found:\n%s", validation_errors)
             if not self.ignore_validation_errors:
                 raise ValueError(f"Invalid dataflow spec files found:\n{validation_errors}")
 
@@ -535,11 +541,11 @@ class DataflowSpecBuilder:
                 spec_path, spec_payload, error = future.result()
                 if error:
                     errors[spec_path] = error
-                    self.logger.warning(f"Failed to transform spec {spec_path}: {error}")
+                    self.logger.warning("Failed to transform spec %s: %s", spec_path, error)
                 results[spec_path] = spec_payload
         
         if errors and not self.ignore_validation_errors:
-            self.logger.warning(f"Some specs failed during transformation: {errors}")
+            self.logger.warning("Some specs failed during transformation: %s", errors)
         
         return results
 
@@ -567,7 +573,7 @@ class DataflowSpecBuilder:
 
         # Substitute secrets in the dataflow spec with SecretValue objects
         spec_data = self.secrets_manager.substitute_secrets(spec_data)
-        self.logger.info(f"Adding Dataflow Spec: {spec_data.get(self.Keys.DATA_FLOW_ID)}.")
+        self.logger.info("Adding Dataflow Spec: %s.", spec_data.get(self.Keys.DATA_FLOW_ID))
         self.processed_specs.append(DataflowSpec(**spec_data))
 
     # TODO: Replace with service Locator pattern
@@ -612,8 +618,9 @@ class DataflowSpecBuilder:
                 return self._resolve_python_function_path(value, base_path, root_spec_data)
             except FileNotFoundError:
                 self.logger.error(
-                    f"Python function '{value}' not found in any search location, "
-                    f"keeping original path"
+                    "Python function '%s' not found in any search location, "
+                    "keeping original path",
+                    value
                 )
                 #TODO: pipe through to validation errors
                 return os.path.normpath(value)
@@ -651,18 +658,19 @@ class DataflowSpecBuilder:
         
         # Check if path starts with bundle_path or framework_path
         if normalized_path.startswith(normalized_bundle):
-            self.logger.debug(f"Path '{path}' is absolute within bundle path")
+            self.logger.debug("Path '%s' is absolute within bundle path", path)
             return True
         
         if normalized_path.startswith(normalized_framework):
-            self.logger.debug(f"Path '{path}' is absolute within framework path")
+            self.logger.debug("Path '%s' is absolute within framework path", path)
             return True
         
         # Path is absolute but not within our known locations - log warning but accept it
         # This allows for legitimate absolute paths outside our bundle/framework
         self.logger.warning(
-            f"Path '{path}' is absolute but not within bundle or framework paths. "
-            f"Using as-is, but this may cause issues if the path is not valid."
+            "Path '%s' is absolute but not within bundle or framework paths. "
+            "Using as-is, but this may cause issues if the path is not valid.",
+            path
         )
         return True
     
@@ -718,7 +726,7 @@ class DataflowSpecBuilder:
         for key, path in search_paths.items():
             normalized_path = os.path.normpath(path)
             if os.path.exists(normalized_path):
-                self.logger.debug(f"Resolved Python function '{filename}' from {key}: {normalized_path}")
+                self.logger.debug("Resolved Python function '%s' from %s: %s", filename, key, normalized_path)
                 return normalized_path
         
         spec_path = f"{base_path}/{spec_data.get(self.Keys.DATA_FLOW_ID)}"
@@ -763,7 +771,7 @@ class DataflowSpecBuilder:
             normalized_path = os.path.normpath(path)
             if os.path.exists(normalized_path):
                 self.logger.debug(
-                    f"Resolved '{filename}' under '{subpath}': {normalized_path}"
+                    "Resolved '%s' under '%s': %s", filename, subpath, normalized_path
                 )
                 return normalized_path
 
@@ -795,7 +803,7 @@ class DataflowSpecBuilder:
             base_path = base_path[:-len(PipelineBundlePaths.DATAFLOW_SPEC_PATH)]
             if base_path.endswith('/'):
                 base_path = base_path[:-1]
-        self.logger.debug(f"Base path for associated files: {base_path}")
+        self.logger.debug("Base path for associated files: %s", base_path)
         return base_path
 
     def _get_expectations(self, dataflow_spec: Dict, base_path: str) -> Dict:

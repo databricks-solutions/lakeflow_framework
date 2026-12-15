@@ -165,10 +165,10 @@ class BaseSource(OperationalMetadataMixin, ABC):
         
         # Load the function from module or path
         if module_ref:
-            logger.debug(f"Applying Python transform from module: {module_ref}")
+            logger.debug("Applying Python transform from module: %s", module_ref)
             function = utility.load_python_function_from_module(module_ref)
         elif function_path:
-            logger.debug(f"Applying Python transform from path: {function_path}")
+            logger.debug("Applying Python transform from path: %s", function_path)
             if not os.path.exists(function_path):
                 raise FileNotFoundError(f"Python transform file not found: {function_path}")
             
@@ -189,7 +189,7 @@ class BaseSource(OperationalMetadataMixin, ABC):
         
         # Apply the transformation
         if tokens:
-            logger.debug(f"Applying transform with tokens: {tokens}")
+            logger.debug("Applying transform with tokens: %s", tokens)
             return function(df, tokens)
         return function(df)
 

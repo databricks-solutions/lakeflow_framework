@@ -45,7 +45,7 @@ def _builder_for_initialize(pipeline_config, dataflow_specs=("spec-a", "spec-b")
 
 
 class TestInitializePipelineThreading:
-    def test_threading_enabled_when_key_omitted(self, monkeypatch):
+    def test_threading_disabled_when_key_omitted(self, monkeypatch):
         builder = _builder_for_initialize({})
         pool_sizes = []
 
@@ -78,7 +78,7 @@ class TestInitializePipelineThreading:
 
         builder.initialize_pipeline()
 
-        assert pool_sizes == [2]
+        assert pool_sizes == []
         assert created == ["spec-a", "spec-b"]
 
     def test_threading_disabled_uses_sequential_path(self, monkeypatch):
@@ -117,6 +117,43 @@ class TestInitializePipelineThreading:
 
         assert pool_sizes == []
         assert order == ["spec-a", "spec-b"]
+
+    def test_threading_enabled_when_explicitly_set_false(self, monkeypatch):
+        builder = _builder_for_initialize(
+            {FrameworkSettings.PIPELINE_BUILDER_DISABLE_THREADING_KEY: False}
+        )
+        pool_sizes = []
+        created = []
+
+        class TrackingPool(RealThreadPoolExecutor):
+            def __init__(self, *args, **kwargs):
+                pool_sizes.append(kwargs.get("max_workers"))
+                super().__init__(*args, **kwargs)
+
+        class FakeDataFlow:
+            def __init__(self, dataflow_spec=None):
+                created.append(dataflow_spec)
+
+            def create_dataflow(self):
+                return None
+
+        monkeypatch.setattr(
+            "lakeflow_framework.dlt_pipeline_builder.run_init_scripts",
+            lambda *a, **k: None,
+        )
+        monkeypatch.setattr(
+            "lakeflow_framework.dlt_pipeline_builder.ThreadPoolExecutor",
+            TrackingPool,
+        )
+        monkeypatch.setattr(
+            "lakeflow_framework.dlt_pipeline_builder.DataFlow",
+            FakeDataFlow,
+        )
+
+        builder.initialize_pipeline()
+
+        assert pool_sizes == [2]
+        assert sorted(created) == ["spec-a", "spec-b"]
 
 
 class TestLoadMandatoryPaths:
