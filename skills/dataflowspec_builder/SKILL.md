@@ -37,12 +37,12 @@ Ask only for what you cannot infer from the prompt, an attached requirements/tec
 | Sources and targets | Required | From prompt, requirements doc, or technical spec |
 | Output mode | Infer | Specs only, existing bundle, or new bundle |
 | Naming standards | Defaults below | Override with user-supplied standards or existing bundle conventions |
-| Pattern | Infer | See the pattern table below |
+| Pattern | Infer | See `references/patterns.md` |
 | `catalog`, `schema` | Required for new bundle / deploy | Unity Catalog location |
-| `layer` | From the pattern | `bronze`, `silver`, or `gold` |
+| `layer` | From the pattern | `bronze`, `silver`, or `gold` (scaffold default: `bronze`) |
 | `environments` | `dev` | Comma-separated, first is the default target |
-| `framework_source_path` | `/Workspace/Users/<owner>/.bundle/lakeflow_framework/dev/current/files/src` | Full path to the deployed framework `src` folder |
-| Spec format | `json` | `yaml` also supported |
+| `framework_source_path` | `/Workspace/Users/${var.owner}/.bundle/lakeflow_framework/<env>/current/files/src` | Full path to the deployed framework `src` folder |
+| Spec format | `json` | `yaml` also supported (for example by the user's team standard) |
 
 ## Naming standards
 
@@ -66,31 +66,29 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 1. **Intake requirements.** From the prompt, requirements doc, or technical spec, extract sources (type, format/table, mode), keys and sequence columns, transformations, target tables (layer, SCD type, deletes), DQ rules, and quarantine. Flag gaps or ambiguities instead of inventing columns or business keys.
 2. **Pick the pattern.** Match each flow to a pattern in `references/patterns.md`. Use the smallest shape that does the job.
 3. **Write nodespec specs.** One file per target table in `src/dataflows/<group>/dataflowspec/<name>_main.json` (or `.yaml`). For field details, load `references/nodespec-reference.md`.
-4. **Write schemas and expectations.** Schemas go in `src/dataflows/<group>/schemas/` (StructType JSON or DDL). Expectations go in `src/dataflows/<group>/expectations/`. Use real column names from the user's spec or data, not placeholders.
-5. **Write or update bundle files (existing or new bundle only).** Add or reuse tokens in `src/pipeline_configs/*_substitutions.json`, and write `databricks.yml` and `resources/<name>.yml` for new bundles. Load `references/bundle-and-config.md`.
+4. **Write schemas and expectations.** Schemas go in `src/dataflows/<group>/schemas/` (StructType JSON or DDL). Expectations go in `src/dataflows/<group>/expectations/`. Get real columns from the source in this order: (a) if the source tables are reachable in a workspace, read their schema with `DESCRIBE TABLE` through a SQL warehouse or the Databricks CLI and convert it to StructType JSON; (b) otherwise use the columns in the requirements or technical spec. In both cases, list any column, key, or sequence column that is not confirmed by the source as an assumption for the user to confirm. Never use placeholder columns.
+5. **Write or update bundle files.** For a new bundle, run the scaffold script (see below), which writes `databricks.yml`, the pipeline resource, and the substitution files. Then set `workspace.host` for each target. For an existing bundle, reuse its substitution tokens and group layout, and add new tokens only when needed. Load `references/bundle-and-config.md`.
 6. **Validate before deploying.** Run `python scripts/validate_specs.py <path>` (no dependencies). If the framework repository is available, also run `python scripts/validate_dataflows.py <path>/src/dataflows` from its root, which checks against the framework's JSON schemas. Fix every failure before going on.
 7. **Deploy (optional).** `databricks bundle validate -t <env>`, then `databricks bundle deploy -t <env>`, then `databricks bundle run -t <env> <resource_key>`. Or run `scripts/deploy_pipeline_bundle.sh -b <bundle> -t <env> -r`.
 
 ## Scaffold a starting bundle
 
-`scripts/scaffold_lakeflow_bundle.py` writes a complete nodespec bundle for a pattern. Edit the output afterwards.
+`scripts/scaffold_lakeflow_bundle.py` writes the fixed parts of a new bundle only. It does not write Data Flow Specs, schemas, or expectations. Those come from the requirements (workflow steps 1 to 4).
 
 ```bash
 python scripts/scaffold_lakeflow_bundle.py \
-  --name retail_bronze --catalog main --schema retail \
-  --pattern basic_1_1 --tables "raw_customers,raw_orders" \
+  --name retail --catalog main --schema retail \
+  --layer bronze --environments dev,prod \
   --workspace-host "https://<your-workspace>.cloud.databricks.com"
 ```
 
-| `--pattern` | Layer | Output |
-|-------------|-------|--------|
-| `basic_1_1` | bronze | Auto Loader ingestion with SCD1 and data quality. Add `--use-template` for one template plus parameter sets. |
-| `cdc_snapshot` | bronze | Historical CSV snapshots with SCD2 |
-| `stream_static` | silver | Stream a fact table, left join a dimension (needs two tables) |
-| `multi_source_streaming` | silver | Fan-in of several tables into staging, then SCD2 (needs two or more tables) |
-| `materialized_view` | gold | One materialized view per table |
+It writes:
 
-Add `--format yaml` for YAML specs (needs PyYAML), `--environments dev,prod` for more targets, and `--extensions` for a Python transform stub in `src/python/`.
+- `databricks.yml`: bundle name, variables, and one target per environment (first is the default)
+- `resources/<name>_pipeline.yml`: pipeline resource, filtered to the data flow group `<name>`
+- `src/pipeline_configs/<env>_substitutions.json`: tokens for each environment
+
+Options: `--framework-path` overrides the deployed framework `src` path for every target. The script refuses to overwrite an existing `databricks.yml`, and it does not contact Databricks. Pattern choice is in `references/patterns.md`.
 
 ## Minimal nodespec example
 
@@ -172,4 +170,4 @@ Load these on demand. Do not load them all up front.
 - Databricks CLI, authenticated to the target workspace
 - A Unity Catalog-enabled workspace
 - The Lakeflow Framework bundle deployed to that workspace (`databricks bundle deploy -t <env>` from the framework repository)
-- Python 3.9+ for the scripts (PyYAML only for YAML output)
+- Python 3.9+ for the scripts (PyYAML only to validate YAML specs)

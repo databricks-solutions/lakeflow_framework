@@ -141,6 +141,7 @@ Default token naming (`snake_case`, overridable by user or existing bundle conve
 - Layer schemas: `{bronze_schema}`, `{silver_schema}`, `{gold_schema}`
 - Domain or external schemas: `{<domain>_schema}` or `{<source>_schema}` (for example `{crm_schema}`)
 - Volume or storage paths: `{landing_path}`, `{checkpoint_path}`, `{<source>_path}`
+- Non-default environments append `_<env>` to the layer schema names (for example `main.retail_bronze_prod`), as the scaffold script does. The token names stay the same.
 - Always reuse existing token names when adding specs to an existing bundle.
 
 ## Secrets

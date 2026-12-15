@@ -13,7 +13,7 @@ skills/dataflowspec_builder/
 ├── examples/
 │   └── retail_pipeline/  # Complete, validated specs
 ├── assets/               # Templates the agent copies
-└── scripts/              # Scaffolder, validators, and deploy helpers
+└── scripts/              # Scaffold script, validators, and deploy helpers
 ```
 
 `SKILL.md` is loaded every time the skill triggers, so keep it to the workflow, the rules that prevent mistakes, and links. Put field-level detail in `references/`.
@@ -53,13 +53,12 @@ python skills/dataflowspec_builder/scripts/validate_specs.py skills/dataflowspec
 python scripts/validate_dataflows.py skills/dataflowspec_builder/examples/retail_pipeline/src/dataflows
 ```
 
-The scaffold script output is validated the same way:
+The scaffold script writes bundle boilerplate only, so validate the specs you add to it:
 
 ```bash
 python skills/dataflowspec_builder/scripts/scaffold_lakeflow_bundle.py \
-  --name demo_bronze --catalog main --schema demo --pattern basic_1_1 \
-  --tables "raw_a,raw_b" --output-dir /tmp/demo
-python skills/dataflowspec_builder/scripts/validate_specs.py /tmp/demo/demo_bronze
+  --name demo --catalog main --schema demo --output-dir /tmp/demo
+python skills/dataflowspec_builder/scripts/validate_specs.py /tmp/demo/demo
 ```
 
 ## Tests

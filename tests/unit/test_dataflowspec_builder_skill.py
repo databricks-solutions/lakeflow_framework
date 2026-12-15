@@ -1,9 +1,10 @@
 """
 Unit tests for the dataflow-spec-builder skill assets.
 
-Checks that the skill's examples and scaffold output validate against the
-framework JSON schemas, that the standalone checker agrees, and that the
-rules in SKILL.md (line budget, path prefixes, no empty quarantine) hold.
+Checks that the skill's examples validate against the framework JSON schemas,
+that the standalone checker agrees, that the scaffolder writes valid bundle
+boilerplate, and that the rules in SKILL.md (line budget, path prefixes, no
+empty quarantine) hold.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 SKILL_ROOT = PROJECT_ROOT / "skills" / "dataflowspec_builder"
@@ -35,6 +37,7 @@ def _load_module(name: str, path: Path):
 
 vd = _load_module("validate_dataflows", PROJECT_ROOT / "scripts" / "validate_dataflows.py")
 vs = _load_module("validate_specs", SCRIPTS / "validate_specs.py")
+scaffold = _load_module("scaffold_lakeflow_bundle", SCRIPTS / "scaffold_lakeflow_bundle.py")
 
 
 def _skill_functional_files():
@@ -58,7 +61,7 @@ class TestExampleSpecs:
 
     def test_example_passes_standalone_checker(self):
         for spec in _example_specs():
-            form, errors = vs.validate_file(spec)
+            _, errors = vs.validate_file(spec)
             assert errors == [], f"{spec.name}: {errors}"
 
     def test_example_template_is_a_valid_template_definition(self):
@@ -68,89 +71,82 @@ class TestExampleSpecs:
         assert ok, errors
 
 
-class TestScaffoldOutput:
-    @pytest.mark.parametrize(
-        "pattern,tables",
-        [
-            ("basic_1_1", "raw_customers,raw_orders"),
-            ("cdc_snapshot", "products"),
-            ("stream_static", "orders,customers"),
-            ("multi_source_streaming", "web_orders,pos_orders"),
-            ("materialized_view", "sales_summary"),
-        ],
-    )
-    def test_scaffolded_specs_validate(self, tmp_path: Path, pattern: str, tables: str):
-        name = f"t_{pattern}"
-        cmd = [
-            sys.executable,
-            str(SCRIPTS / "scaffold_lakeflow_bundle.py"),
-            "--name", name,
-            "--catalog", "main",
-            "--schema", "demo",
-            "--pattern", pattern,
-            "--tables", tables,
-            "--output-dir", str(tmp_path),
-        ]
-        subprocess.run(cmd, check=True, capture_output=True, text=True)
-
-        bundle = tmp_path / name
-        specs = sorted(bundle.rglob("dataflowspec/*_main.json"))
-        assert specs, "scaffold wrote no specs"
-        for spec in specs:
-            schema = vd.get_schema_path(PROJECT_ROOT, vd.detect_spec_form(vd.load_spec_file(spec)))
-            ok, errors, _ = vd.validate_file(spec, schema)
-            assert ok, f"{spec.name}: {errors}"
-
-        for spec in specs:
-            _, errors = vs.validate_file(spec)
-            assert errors == [], f"{spec.name}: {errors}"
-
-
-def _scaffold(output_dir: Path, *extra: str, name: str = "t_case", pattern: str = "basic_1_1",
-              tables: str = "raw_customers,raw_orders"):
+def _scaffold(output_dir: Path, *extra: str, name: str = "retail", environments: str = "dev,prod"):
     cmd = [
         sys.executable,
         str(SCRIPTS / "scaffold_lakeflow_bundle.py"),
         "--name", name,
         "--catalog", "main",
-        "--schema", "demo",
-        "--pattern", pattern,
-        "--tables", tables,
+        "--schema", "retail",
+        "--environments", environments,
         "--output-dir", str(output_dir),
         *extra,
     ]
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
-class TestScaffoldOptions:
-    def test_use_template_writes_template_and_usage(self, tmp_path: Path):
-        result = _scaffold(tmp_path, "--use-template")
+class TestScaffoldBoilerplate:
+    def test_writes_bundle_boilerplate_only(self, tmp_path: Path):
+        result = _scaffold(tmp_path)
         assert result.returncode == 0, result.stderr
-        bundle = tmp_path / "t_case"
-        assert (bundle / "src" / "templates" / "t_case_cdc_ingestion.json").exists()
-        usage = bundle / "src" / "dataflows" / "t_case" / "dataflowspec" / "t_case_cdc_ingestion_usage_main.json"
-        assert usage.exists()
-        assert not list((bundle / "src" / "dataflows").rglob("expectations/*_dqe.json"))
-        _, errors = vs.validate_file(usage)
-        assert errors == [], errors
+        bundle = tmp_path / "retail"
+        written = sorted(p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_file())
+        assert written == [
+            "databricks.yml",
+            "resources/retail_pipeline.yml",
+            "src/pipeline_configs/dev_substitutions.json",
+            "src/pipeline_configs/prod_substitutions.json",
+        ]
 
-    def test_extensions_stub_goes_under_src_python(self, tmp_path: Path):
-        result = _scaffold(tmp_path, "--extensions")
-        assert result.returncode == 0, result.stderr
-        assert (tmp_path / "t_case" / "src" / "python" / "t_case_transforms.py").exists()
-        assert not (tmp_path / "t_case" / "src" / "local").exists()
+    def test_databricks_yml_parses_with_one_target_per_environment(self, tmp_path: Path):
+        _scaffold(tmp_path)
+        bundle = yaml.safe_load((tmp_path / "retail" / "databricks.yml").read_text(encoding="utf-8"))
+        assert bundle["bundle"]["name"] == "retail"
+        assert set(bundle["targets"]) == {"dev", "prod"}
+        assert bundle["targets"]["dev"]["default"] is True
+        assert bundle["targets"]["prod"]["default"] is False
+
+    def test_pipeline_resource_parses_and_filters_to_the_group(self, tmp_path: Path):
+        _scaffold(tmp_path)
+        resource = yaml.safe_load((tmp_path / "retail" / "resources" / "retail_pipeline.yml").read_text(encoding="utf-8"))
+        pipeline = resource["resources"]["pipelines"]["retail_pipeline"]
+        assert pipeline["configuration"]["pipeline.dataFlowGroupFilter"] == "retail"
+        assert pipeline["configuration"]["framework.sourcePath"] == "${var.framework_source_path}"
+
+    def test_substitution_tokens_follow_naming_standard(self, tmp_path: Path):
+        _scaffold(tmp_path)
+        dev = json.loads((tmp_path / "retail" / "src" / "pipeline_configs" / "dev_substitutions.json").read_text())
+        prod = json.loads((tmp_path / "retail" / "src" / "pipeline_configs" / "prod_substitutions.json").read_text())
+        assert dev["tokens"]["bronze_schema"] == "main.retail_bronze"
+        assert dev["tokens"]["silver_schema"] == "main.retail_silver"
+        assert dev["tokens"]["gold_schema"] == "main.retail_gold"
+        assert prod["tokens"]["bronze_schema"] == "main.retail_bronze_prod"
+        assert set(dev["tokens"]) == set(prod["tokens"])
+        assert dev["tokens"]["landing_path"] == "/Volumes/main/retail/landing"
+
+    def test_framework_path_override_applies_to_every_target(self, tmp_path: Path):
+        override = "/Workspace/Shared/lff/src"
+        _scaffold(tmp_path, "--framework-path", override)
+        bundle = yaml.safe_load((tmp_path / "retail" / "databricks.yml").read_text(encoding="utf-8"))
+        assert bundle["variables"]["framework_source_path"]["default"] == override
+        for target in bundle["targets"].values():
+            assert target["variables"]["framework_source_path"] == override
+
+    def test_refuses_to_overwrite_existing_bundle(self, tmp_path: Path):
+        assert _scaffold(tmp_path).returncode == 0
+        result = _scaffold(tmp_path)
+        assert result.returncode != 0
+        assert "Refusing to overwrite" in result.stderr
 
     def test_rejects_path_traversal_in_name(self, tmp_path: Path):
         result = _scaffold(tmp_path, name="../escape")
         assert result.returncode != 0
         assert not (tmp_path.parent / "escape").exists()
 
-    def test_rejects_bronze_layer_for_upstream_pattern(self, tmp_path: Path):
-        result = _scaffold(tmp_path, "--layer", "bronze", pattern="stream_static",
-                           tables="orders,customers")
+    def test_rejects_unsafe_environment_name(self, tmp_path: Path):
+        result = _scaffold(tmp_path, environments="dev;prod")
         assert result.returncode != 0
-        assert "upstream layer" in result.stderr
-        assert "KeyError" not in result.stderr
+        assert "environment" in result.stderr
 
 
 class TestValidateSpecsReporting:

@@ -56,15 +56,17 @@ databricks bundle deploy -t dev
 
 Copy the `skills/dataflowspec_builder/` folder into your assistant's skills directory. See [Getting Started](docs/getting-started.md) for Cursor, Claude Code, and Genie Code paths.
 
-### 3. Scaffold or describe a pipeline
+### 3. Describe the pipeline, then scaffold the bundle
+
+Give your assistant a requirements doc, a technical spec, or a plain-language description. It writes the Data Flow Specs, schemas, and expectations from that input. For a new bundle, it also runs the scaffold script for the fixed parts:
 
 ```bash
 python scripts/scaffold_lakeflow_bundle.py \
-  --name retail_bronze --catalog main --schema retail \
-  --pattern basic_1_1 --tables "raw_customers,raw_orders"
+  --name retail --catalog main --schema retail \
+  --layer bronze --environments dev,prod
 ```
 
-Or ask your assistant for a pipeline in plain language. See [Example Prompts](docs/example-prompts.md).
+The scaffold script writes `databricks.yml`, the pipeline resource, and the substitution files only. See [Example Prompts](docs/example-prompts.md).
 
 ### 4. Validate and deploy
 
@@ -102,7 +104,7 @@ skills/dataflowspec_builder/
 │   ├── pipeline-resource-templates/
 │   └── substitution-templates/
 └── scripts/
-    ├── scaffold_lakeflow_bundle.py   # Generate a starting bundle
+    ├── scaffold_lakeflow_bundle.py   # Write bundle boilerplate (databricks.yml, resource, substitutions)
     ├── validate_specs.py             # Structure and wiring checks, no dependencies
     ├── deploy_pipeline_bundle.sh     # Validate, deploy, and optionally run
     └── deploy_framework.sh           # Deploy the framework bundle

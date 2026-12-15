@@ -134,14 +134,14 @@ keeping the existing history.
 
 ## Bundles and deployment
 
-### Scaffold a bundle
+### New bundle from requirements
 
 ```
-Scaffold a bronze pipeline bundle named retail_bronze for the raw_customers
-and raw_orders tables in main.retail, with dev and prod environments.
+Use this requirements doc to build a new bronze bundle named retail in main.retail,
+with dev and prod environments. [attach the doc]
 ```
 
-**Produces:** a bundle with `databricks.yml`, a pipeline resource, substitutions for each environment, and specs. Runs `scripts/scaffold_lakeflow_bundle.py --environments dev,prod`.
+**Produces:** the specs, schemas, and expectations from the document, plus the bundle boilerplate from `scripts/scaffold_lakeflow_bundle.py --name retail --catalog main --schema retail --environments dev,prod`. The assistant lists any columns or keys it could not confirm as assumptions.
 
 ### Validate before deploying
 

@@ -64,4 +64,4 @@ The example folder holds the dataflow specs, schemas, expectations, and one temp
 python scripts/validate_specs.py examples/retail_pipeline
 ```
 
-To deploy, add `databricks.yml`, a pipeline resource file, and substitutions around `src/`. Copy them from a scaffold run (`scripts/scaffold_lakeflow_bundle.py`) and adjust the names. The skill's `references/bundle-and-config.md` lists the required files and path rules.
+To deploy, add `databricks.yml`, a pipeline resource file, and substitutions around `src/`. The scaffold script (`scripts/scaffold_lakeflow_bundle.py`) writes `databricks.yml`, the pipeline resource, and substitutions for a new bundle. Adjust the names to match `src/`. The skill's `references/bundle-and-config.md` lists the required files and path rules.
