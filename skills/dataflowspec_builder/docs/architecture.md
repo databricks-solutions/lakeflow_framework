@@ -2,157 +2,85 @@
 
 ## How the Lakeflow Framework Works
 
-The **Lakeflow Framework** (`databricks-solutions/lakeflow_framework`) is a metadata-driven data engineering framework that sits on top of Databricks Spark Declarative Pipelines (SDP, formerly DLT). Instead of writing Python/SQL pipeline code directly, engineers define pipelines through JSON/YAML configuration files called **Data Flow Specs**.
+The [Lakeflow Framework](https://github.com/databricks-solutions/lakeflow_framework) (`databricks-solutions/lakeflow_framework`) is a metadata-driven layer over Spark Declarative Pipelines (SDP, formerly DLT). You describe a pipeline in **dataflow specs** (JSON or YAML). At runtime the framework reads the specs, validates them against its JSON schemas, and builds the SDP pipeline.
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                   Pipeline Bundle                        │
-│  (Your project — Data Flow Specs, schemas, expectations) │
-│                                                          │
-│   databricks.yml                                         │
-│   resources/*.yml (pipeline definitions)                 │
-│   src/dataflows/*/dataflowspec/*.json                   │
-│   src/dataflows/*/schemas/*.json                        │
-│   src/dataflows/*/expectations/*.json                   │
-│   src/extensions/*.py                                    │
-│   src/pipeline_configs/*_substitutions.json              │
-└──────────────────────┬──────────────────────────────────┘
-                       │ references
-                       ▼
-┌─────────────────────────────────────────────────────────┐
-│                  Framework Bundle                         │
-│  (Deployed once per workspace — engine code)             │
-│                                                          │
-│   src/dlt_pipeline       (entry point notebook)          │
-│   src/dataflow_spec_builder/  (spec parser & validator)  │
-│   src/dataflow/targets/       (target writers)           │
-│   src/dataflow/sources/       (source readers)           │
-│   src/schemas/                (JSON Schema definitions)  │
-└──────────────────────┬──────────────────────────────────┘
-                       │ generates
-                       ▼
-┌─────────────────────────────────────────────────────────┐
-│           Spark Declarative Pipeline (SDP)                │
-│  (Managed by Databricks — serverless compute)            │
-│                                                          │
-│   Streaming Tables, Materialized Views, CDC Merges       │
-│   Auto-managed checkpoints, retries, scaling             │
-└─────────────────────────────────────────────────────────┘
+```text
++----------------------------------------------------------+
+|  Pipeline bundle (your project)                          |
+|    databricks.yml                                        |
+|    resources/*.yml              pipeline definitions     |
+|    src/dataflows/<group>/dataflowspec/*_main.json        |
+|    src/dataflows/<group>/schemas/*.json                  |
+|    src/dataflows/<group>/expectations/*.json             |
+|    src/templates/*.json                                  |
+|    src/python/*.py              custom transforms        |
+|    src/pipeline_configs/*_substitutions.json             |
++----------------------------+-----------------------------+
+                             | references
++----------------------------v-----------------------------+
+|  Lakeflow Framework (deployed once per workspace)        |
+|    schema validation, spec engine, pipeline builder      |
++----------------------------+-----------------------------+
+                             | generates
++----------------------------v-----------------------------+
+|  Spark Declarative Pipeline (streaming tables, MVs)      |
++----------------------------------------------------------+
 ```
 
-## Two Bundle Architecture
+The framework is deployed once per workspace. Each pipeline bundle contains only your specs and configuration.
 
-### Framework Bundle (deploy once)
+## Spec Format
 
-Contains the core engine — the Python code that reads Data Flow Specs, validates them against JSON Schemas, and generates SDP pipeline code at runtime.
+Specs use the **nodespec** format. A spec is a flat list of nodes. Each node has a `node_type`:
 
-```bash
-git clone https://github.com/databricks-solutions/lakeflow_framework.git
-cd lakeflow_framework
-databricks bundle deploy -t dev
-```
+| Node | Purpose |
+|------|---------|
+| `source` | Reads a table, files, a Kafka topic, a Delta join, SQL, or Python |
+| `transformation` | Reshapes a view with SQL or a Python function |
+| `target` | Writes a streaming table, materialized view, or sink, with optional CDC, quality, and migration settings |
 
-Deployed to: `/Workspace/Users/<email>/.bundle/lakeflow_framework/dev/current/files/src`
+Targets list their inputs in `sources`, so the data path is explicit. The skill defaults to nodespec, and can still generate, maintain, or migrate the deprecated `standard`, `flow`, and `materialized_view` formats on explicit request using `references/legacy-specs.md`.
 
-### Pipeline Bundle (one per project)
+## Common Shapes
 
-Contains your project-specific configuration — Data Flow Specs, schemas, expectations, and pipeline definitions. This is what the skill generates.
+### Single source to one target (bronze ingestion)
 
-```
-my_pipeline/
-├── databricks.yml
-├── resources/
-│   └── bronze_pipeline.yml
-└── src/
-    └── dataflows/
-        └── bronze/
-            ├── dataflowspec/
-            │   └── customers_main.json
-            ├── schemas/
-            │   └── customers_schema.json
-            └── expectations/
-                └── customers_dqe.json
-```
+A source node reads a table or files, and one target writes the result with optional SCD Type 1 or 2 CDC and expectations.
 
-## Data Flow Types
+### Several sources to one target (silver fan-in)
 
-### Standard (1:1)
+Each source is normalized in its own transformation. A staging target takes all of them in `sources`, then a second source reads the staging table as a change data feed, and an SCD2 target writes the result. The [retail example](tested-medallion-example.md) shows this.
 
-Single source → single target. Best for bronze ingestion.
+### Materialized views (gold)
 
-```
-Source Table ──[stream/batch]──> Target Table
-                                 (with CDC merge)
-```
+A target with `table_type: "mv"` and a `sql_statement` computes a pre-aggregated table. Use it for KPIs and reporting tables.
 
-### Flows (Multi-Source)
+## Build and Run Flow
 
-Multiple sources → staging → target. Best for silver/gold.
-
-```
-Source A ──[append_view]──┐
-                          ├──> Staging Table ──[merge]──> Target Table
-Source B ──[append_view]──┘                               (with CDC)
-```
-
-### Materialized Views
-
-SQL-defined pre-computed views. Best for gold KPIs.
-
-```
-Source Tables ──[SQL query]──> Materialized View
-                               (auto-refreshed)
-```
-
-## Pipeline Execution Flow
-
-```
-1. databricks bundle run -t dev my_pipeline
-        │
-2. SDP launches dlt_pipeline notebook (from framework bundle)
-        │
-3. Framework reads Data Flow Specs from pipeline bundle's src/ directory
-        │
-4. DataflowSpecBuilder validates specs against JSON Schemas
-        │
-5. Substitutions are applied ({tokens} replaced with env values)
-        │
-6. Templates are expanded (parameterSets → individual specs)
-        │
-7. Specs are filtered by pipeline config (dataFlowGroupFilter, etc.)
-        │
-8. For each spec:
-   ├── Source view is created (streaming or batch)
-   ├── Data quality expectations are applied (if enabled)
-   ├── Quarantine routing is configured (if enabled)
-   ├── Python transforms are applied (if configured)
-   └── Target table is written (CDC merge or append)
-        │
-9. Operational metadata columns are added automatically
-        │
-10. Pipeline runs continuously (streaming) or completes (batch)
-```
+1. The agent (or you) writes specs, schemas, expectations, and the bundle files.
+2. `scripts/validate_dataflows.py`, from the framework repository, validates against the JSON schemas. Wiring and file references are checked by hand until the validator covers them.
+3. `databricks bundle validate`, `deploy`, and `run` push the bundle and start the pipeline.
+4. The framework builds the SDP pipeline from the specs and runs it.
 
 ## Skill Architecture
 
-The Genie Code Agent Skill works as follows:
+The skill is a folder that an AI assistant loads on demand:
 
-```
-User Prompt ──> Genie Code reads SKILL.md
-                     │
-                     ├── Understands Data Flow Spec schema
-                     ├── Knows available patterns
-                     ├── Has example specs from assets/
-                     └── Has reference docs from references/
-                     │
-                     ▼
-              Genie Code generates:
-                ├── Data Flow Spec JSON files
-                ├── Schema JSON files
-                ├── Expectation JSON files
-                ├── Pipeline resource YAMLs
-                ├── databricks.yml
-                └── (optionally) deploy commands
+```text
+User prompt
+    |
+    v
+Assistant reads SKILL.md (workflow, rules, router)
+    |
+    +-- references/nodespec-reference.md   field-level schema detail
+    +-- references/patterns.md             pattern recipes
+    +-- references/bundle-and-config.md    bundle, substitutions, settings
+    +-- examples/retail_pipeline/          complete, validated specs
+    +-- assets/                            pipeline resource and substitution templates
+    |
+    v
+Assistant generates specs, schemas, expectations, and bundle files,
+then runs the framework's scripts/validate_dataflows.py before recommending deployment.
 ```
 
-The `SKILL.md` file is the core — it contains the complete schema reference, all patterns, feature documentation, and examples that Genie Code needs to generate correct configuration files.
+`SKILL.md` is the entry point. It stays short and points to `references/` for detail, so the assistant loads only what the task needs.

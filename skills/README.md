@@ -10,7 +10,7 @@ The [Agent Skills](https://databricks-solutions.github.io/lakeflow_framework/ai-
 
 | Skill | Folder | Description |
 |-------|--------|-------------|
-| **Data Flow Spec Builder** | [`dataflowspec_builder/`](./dataflowspec_builder/README.md) | Generates complete, production-ready Data Flow Spec pipeline bundles (specs, schemas, expectations, SQL/Python transforms, substitutions, templates, pipeline resource YAMLs, and `databricks.yml`) from natural language. Covers CDC (SCD1/2), data quality, quarantine, liquid clustering, multi-source streaming, table migration, and DABs deployment. |
+| **Data Flow Spec Builder** | [`dataflowspec_builder/`](./dataflowspec_builder/README.md) | Builds Lakeflow Framework pipeline bundles from natural language: nodespec dataflow specs, schemas, expectations, SQL/Python transforms, substitutions, templates, pipeline resource YAMLs, and `databricks.yml`. Covers CDC (SCD1/2), data quality and quarantine, multi-source streaming, stream-static joins, materialized views, table migration, and DABs deployment. Legacy spec formats are covered in a deprecated reference only. |
 
 ## Using a Skill
 
