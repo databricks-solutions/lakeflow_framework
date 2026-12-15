@@ -39,7 +39,7 @@ Specs use the **nodespec** format. A spec is a flat list of nodes. Each node has
 | `transformation` | Reshapes a view with SQL or a Python function |
 | `target` | Writes a streaming table, materialized view, or sink, with optional CDC, quality, and migration settings |
 
-Targets list their inputs in `sources`, so the data path is explicit. The skill generates nodespec only. The older `standard`, `flow`, and `materialized_view` formats are described in the deprecated `references/legacy-specs.md` reference.
+Targets list their inputs in `sources`, so the data path is explicit. The skill defaults to nodespec, and can still generate, maintain, or migrate the deprecated `standard`, `flow`, and `materialized_view` formats on explicit request using `references/legacy-specs.md`.
 
 ## Common Shapes
 

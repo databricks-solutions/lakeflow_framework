@@ -1,6 +1,6 @@
 # Legacy Specs (Deprecated)
 
-> **Deprecated.** The legacy formats (`standard`, `flow`, `materialized_view`) still run, but new pipelines should use `nodespec`. Load this file only when the user asks to maintain, edit, or migrate an existing legacy spec. For new work, use `nodespec-reference.md`.
+> **Deprecated.** The legacy formats (`standard`, `flow`, `materialized_view`) still run, but new pipelines should use `nodespec`. Load this file when the user explicitly asks to generate, maintain, edit, or migrate a legacy spec. When generating one on request, note that it is deprecated. For new work, default to `nodespec-reference.md`.
 
 Legacy specs use camelCase keys and set `dataFlowType` to one of the three names below. The framework schemas for them are `spec_standard.json`, `spec_flows.json`, and `spec_materialized_views.json`.
 

@@ -7,7 +7,7 @@ description: "Builds Lakeflow Framework pipelines from natural language: nodespe
 
 Build metadata-driven pipelines for the [Lakeflow Framework](https://github.com/databricks-solutions/lakeflow_framework). You write **dataflow specs**, which are declarative JSON or YAML files, and the framework builds the Spark Declarative Pipeline (SDP) at runtime. You do not write pipeline code.
 
-Specs use the **nodespec** format by default. A nodespec spec is a graph of three node types that chain together: `source` (where data comes from), `transformation` (how it is reshaped), and `target` (where it lands, with that table's CDC, quality, and table settings). The legacy `standard`, `flow`, and `materialized_view` formats still run, but this skill does not generate them. See `references/legacy-specs.md` when maintaining one.
+Specs use the **nodespec** format by default. A nodespec spec is a graph of three node types that chain together: `source` (where data comes from), `transformation` (how it is reshaped), and `target` (where it lands, with that table's CDC, quality, and table settings). The legacy `standard`, `flow`, and `materialized_view` formats are deprecated, but the skill can still generate, edit, or migrate them when the user explicitly asks for a legacy format. See `references/legacy-specs.md`.
 
 ## When to use
 
@@ -124,7 +124,7 @@ Do not claim a spec is deployable until the first two checks pass.
 
 ## Legacy specs
 
-Only load `references/legacy-specs.md` when the user asks to edit, maintain, or migrate an existing legacy spec. Prefer migrating to nodespec with `scripts/migrate_to_nodespec.py`, which ships in the framework repository, over hand-editing a legacy spec.
+Only load `references/legacy-specs.md` when the user explicitly asks to generate, edit, maintain, or migrate a legacy `standard`, `flow`, or `materialized_view` spec. When generating a legacy spec on request, note that the format is deprecated and that `nodespec` is recommended for new pipelines. Prefer migrating existing legacy specs with `scripts/migrate_to_nodespec.py`, which ships in the framework repository.
 
 ## References
 
@@ -135,7 +135,7 @@ Load these on demand. Do not load them all up front.
 | `references/nodespec-reference.md` | Choosing or checking a field, node type, or target setting |
 | `references/patterns.md` | Choosing a pattern, or building CDC, fan-in, joins, snapshots, quarantine, or templates |
 | `references/bundle-and-config.md` | Writing `databricks.yml`, the pipeline resource, substitutions, secrets, logging, or framework settings |
-| `references/legacy-specs.md` | Maintaining or migrating a legacy `standard`, `flow`, or `materialized_view` spec |
+| `references/legacy-specs.md` | Generating (on explicit request), maintaining, or migrating a legacy `standard`, `flow`, or `materialized_view` spec |
 | `examples/retail_pipeline/` | Seeing a complete, validated bundle |
 | `assets/pipeline-resource-templates/` | Starting a pipeline resource YAML |
 | `assets/substitution-templates/` | Starting a substitutions file |

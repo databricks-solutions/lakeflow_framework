@@ -26,7 +26,7 @@ your assistant generates a deployable pipeline bundle:
 
 Nodespec is the default. A spec is a flat graph of three node types: `source`, `transformation`, and `target`. Targets list what feeds them, so the pipeline shape reads top to bottom.
 
-The older `standard`, `flow`, and `materialized_view` formats still run. The skill does not generate them, and `references/legacy-specs.md` covers maintaining them.
+The older `standard`, `flow`, and `materialized_view` formats are deprecated. The skill defaults to nodespec, and uses `references/legacy-specs.md` when you explicitly ask to generate, maintain, or migrate a legacy spec.
 
 ## Coverage
 
