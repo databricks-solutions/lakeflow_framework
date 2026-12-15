@@ -1,6 +1,6 @@
 ---
 name: dataflow-spec-builder
-description: "Builds Lakeflow Framework pipelines from natural language: nodespec dataflow specs (JSON or YAML), schemas, data quality expectations, substitutions, templates, pipeline resource YAML, and databricks.yml. Use when the user says Lakeflow Framework, LFF, nodespec, dataflow spec, or the metadata-driven framework from databricks-solutions/lakeflow_framework, or asks to build, create, scaffold, or validate a pipeline bundle with it. Covers CDC SCD1/2, data quality and quarantine, multi-source fan-in, stream-static joins, materialized views, snapshot CDC, table migration, and DABs deployment. Do not use for native Spark Declarative Pipelines (@dp.table, @dlt.table, CREATE STREAMING TABLE) or for pipelines written directly as code."
+description: "Builds Lakeflow Framework pipelines from natural language, requirements docs, or technical system specs: nodespec dataflow specs (JSON or YAML), schemas, data quality expectations, substitutions, templates, pipeline resource YAML, and databricks.yml. Outputs specs only, adds to an existing bundle, or creates a new bundle. Use when the user says Lakeflow Framework, LFF, nodespec, dataflow spec, or the metadata-driven framework from databricks-solutions/lakeflow_framework, or asks to build, create, scaffold, or validate a pipeline bundle with it. Covers CDC SCD1/2, data quality and quarantine, multi-source fan-in, stream-static joins, materialized views, snapshot CDC, table migration, and DABs deployment. Do not use for native Spark Declarative Pipelines (@dp.table, @dlt.table, CREATE STREAMING TABLE) or for pipelines written directly as code."
 ---
 
 # Lakeflow Framework Dataflow Spec Builder
@@ -20,28 +20,55 @@ Specs use the **nodespec** format by default. A nodespec spec is a graph of thre
 - The user wants native SDP or DLT code (`@dp.table`, `@dlt.table`, `CREATE STREAMING TABLE`). That is not this framework.
 - The user wants a one-off notebook or job with no declarative spec.
 
+## Output modes
+
+Determine which mode the user wants (infer from context or ask if unclear):
+
+- **Specs only:** write `*_main.json` (or `.yaml`), schemas, and expectations. Do not create `databricks.yml` or `resources/`.
+- **Existing bundle:** inspect the repository first (`databricks.yml`, `resources/*.yml`, `src/pipeline_configs/*_substitutions.json`, and existing `src/dataflows/`). Reuse its substitution tokens, group layout, and naming conventions.
+- **New bundle:** write `databricks.yml`, `resources/<name>.yml`, `src/pipeline_configs/*_substitutions.json`, and the specs.
+
 ## Inputs
 
-Ask only for what you cannot infer. Use these defaults otherwise.
+Ask only for what you cannot infer from the prompt, an attached requirements/technical spec, or an existing bundle. Use these defaults otherwise.
 
 | Input | Default | Notes |
 |-------|---------|-------|
-| Sources and targets | Required | Table names, file paths, or topics |
+| Sources and targets | Required | From prompt, requirements doc, or technical spec |
+| Output mode | Infer | Specs only, existing bundle, or new bundle |
+| Naming standards | Defaults below | Override with user-supplied standards or existing bundle conventions |
 | Pattern | Infer | See the pattern table below |
-| `catalog`, `schema` | Required to deploy | Unity Catalog location |
+| `catalog`, `schema` | Required for new bundle / deploy | Unity Catalog location |
 | `layer` | From the pattern | `bronze`, `silver`, or `gold` |
 | `environments` | `dev` | Comma-separated, first is the default target |
 | `framework_source_path` | `/Workspace/Users/<owner>/.bundle/lakeflow_framework/dev/current/files/src` | Full path to the deployed framework `src` folder |
 | Spec format | `json` | `yaml` also supported |
 
+## Naming standards
+
+If the user supplies naming standards (in the prompt or a document) or the target is an existing bundle, follow those. Otherwise apply these `snake_case` defaults and state them in your reply:
+
+| Artifact | Default | Example |
+|----------|---------|---------|
+| `data_flow_group` | `<domain>_<layer>` | `retail_bronze` |
+| `data_flow_id` | `<entity>_<layer>` | `customers_bronze` |
+| Spec filename | `<entity>_<layer>_main.<ext>` | `customers_bronze_main.json` |
+| Source node | `v_<source_name>` | `v_customers` |
+| Transformation node | `t_<step_name>` (or `v_<entity>_<step>`) | `t_orders_clean` |
+| Target node | `target_<target_table>` | `target_customers_bronze` |
+| Schema / DQE files | `<entity>_schema.json`, `<entity>_dqe.json` | `customers_schema.json` |
+| Layer schema tokens | `{bronze_schema}`, `{silver_schema}`, `{gold_schema}` | `main.retail_bronze` |
+| Domain / external schema tokens | `{<domain>_schema}` or `{<source>_schema}` | `{crm_schema}` |
+| Volume / path tokens | `{landing_path}`, `{checkpoint_path}`, `{<source>_path}` | `/Volumes/main/retail/landing` |
+
 ## Workflow
 
-1. **Pick the pattern.** Match the request to a pattern in `references/patterns.md`. Use the smallest shape that does the job.
-2. **Write nodespec specs.** One file per target table in `src/dataflows/<group>/dataflowspec/<table>_main.json`. For field details, load `references/nodespec-reference.md`.
-3. **Write schemas and expectations.** Schemas go in `src/dataflows/<group>/schemas/` (StructType JSON or DDL). Expectations go in `src/dataflows/<group>/expectations/`. Use realistic column names from the user's data, not placeholders.
-4. **Write substitutions.** One file per environment in `src/pipeline_configs/`, with `tokens` for schemas and volume paths. Load `references/bundle-and-config.md`.
-5. **Write the pipeline bundle.** `databricks.yml` and `resources/<name>.yml`. Use the resource template in `references/bundle-and-config.md`, and follow its path rules.
-6. **Validate before deploying.** Run `python scripts/validate_specs.py <bundle>` (no dependencies). If the framework repository is available, also run `python scripts/validate_dataflows.py <bundle>/src/dataflows` from its root, which checks against the framework's JSON schemas. Fix every failure before going on.
+1. **Intake requirements.** From the prompt, requirements doc, or technical spec, extract sources (type, format/table, mode), keys and sequence columns, transformations, target tables (layer, SCD type, deletes), DQ rules, and quarantine. Flag gaps or ambiguities instead of inventing columns or business keys.
+2. **Pick the pattern.** Match each flow to a pattern in `references/patterns.md`. Use the smallest shape that does the job.
+3. **Write nodespec specs.** One file per target table in `src/dataflows/<group>/dataflowspec/<name>_main.json` (or `.yaml`). For field details, load `references/nodespec-reference.md`.
+4. **Write schemas and expectations.** Schemas go in `src/dataflows/<group>/schemas/` (StructType JSON or DDL). Expectations go in `src/dataflows/<group>/expectations/`. Use real column names from the user's spec or data, not placeholders.
+5. **Write or update bundle files (existing or new bundle only).** Add or reuse tokens in `src/pipeline_configs/*_substitutions.json`, and write `databricks.yml` and `resources/<name>.yml` for new bundles. Load `references/bundle-and-config.md`.
+6. **Validate before deploying.** Run `python scripts/validate_specs.py <path>` (no dependencies). If the framework repository is available, also run `python scripts/validate_dataflows.py <path>/src/dataflows` from its root, which checks against the framework's JSON schemas. Fix every failure before going on.
 7. **Deploy (optional).** `databricks bundle validate -t <env>`, then `databricks bundle deploy -t <env>`, then `databricks bundle run -t <env> <resource_key>`. Or run `scripts/deploy_pipeline_bundle.sh -b <bundle> -t <env> -r`.
 
 ## Scaffold a starting bundle

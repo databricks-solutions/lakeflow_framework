@@ -136,6 +136,13 @@ Tokens in specs (`{bronze_schema}`) are replaced from `src/pipeline_configs/<env
 
 Use the same token names in every environment and change only the values. Pipeline substitutions override framework-level substitutions.
 
+Default token naming (`snake_case`, overridable by user or existing bundle conventions):
+
+- Layer schemas: `{bronze_schema}`, `{silver_schema}`, `{gold_schema}`
+- Domain or external schemas: `{<domain>_schema}` or `{<source>_schema}` (for example `{crm_schema}`)
+- Volume or storage paths: `{landing_path}`, `{checkpoint_path}`, `{<source>_path}`
+- Always reuse existing token names when adding specs to an existing bundle.
+
 ## Secrets
 
 Reference a secret with `${secret.<alias>}`. The reference can be the whole value or part of a string:
