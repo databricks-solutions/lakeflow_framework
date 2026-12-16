@@ -15,6 +15,8 @@ python scripts/migrate_to_nodespec.py ./dataflows/ --output-dir ./dataflows_node
 
 After migrating, run the validator and review the output. Migration changes the format, not the logic, so check that the converted flows, joins, and expectations still mean what the original did.
 
+On a pipeline that is already running, also check that every flow, view, and target name is unchanged. Pin flow names with `{ "view": "...", "flow": "..." }` where the derived name differs. A renamed flow or view, or a changed target, forces a full refresh.
+
 ## Mapping from legacy to nodespec
 
 | Legacy | Nodespec |
@@ -147,7 +149,7 @@ Staging table types are `ST` (streaming table) and `MV` (materialized view).
     "dataFlowType": "materialized_view",
     "materializedViews": {
         "sales_summary": {
-            "sqlStatement": "SELECT channel, SUM(order_total) AS total_sales FROM live.orders_silver WHERE __END_AT IS NULL GROUP BY channel",
+            "sqlStatement": "SELECT channel, SUM(order_total) AS total_sales FROM {silver_schema}.orders_silver WHERE __END_AT IS NULL GROUP BY channel",
             "tableDetails": {
                 "database": "{gold_schema}",
                 "clusterByColumns": ["channel"],
@@ -164,17 +166,7 @@ Use one of `sourceView`, `sqlPath`, or `sqlStatement` per materialized view. Sev
 
 ## Legacy versioning
 
-Legacy specs can be upgraded with a `version` and `mappings` block that renames or moves keys before validation. The framework applies these mappings when it loads the spec. New specs do not need this.
-
-```json
-{
-    "version": "2.0",
-    "mappings": [
-        { "operation": "rename", "from": "old_field", "to": "new_field" },
-        { "operation": "move", "from": "sourceDetails.db", "to": "sourceDetails.database" }
-    ]
-}
-```
+Older legacy specs can be loaded by a newer framework through data flow spec versioning. A spec opts in with `"dataFlowVersion": "<version>"`, or the pipeline bundle sets `dataflow_spec_version` in `src/pipeline_configs/global.json` (or `global.yaml`) for every spec. It is not a key in the pipeline resource's `configuration:` block. The framework then applies the mapping file `src/lakeflow_framework/config/default/dataflow_spec_mapping/<version>/dataflow_spec_mapping.json`, which uses the operations `rename_all`, `rename_specific`, `move`, and `delete`. Specs do not carry mappings themselves. Do not invent a version or mapping block: see `docs/source/features/environments/versioning-dataflow-specs.rst` for the available versions and the mapping format. New specs do not need this.
 
 ## Known legacy defects
 

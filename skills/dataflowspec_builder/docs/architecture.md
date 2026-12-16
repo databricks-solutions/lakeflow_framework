@@ -49,7 +49,7 @@ A source node reads a table or files, and one target writes the result with opti
 
 ### Several sources to one target (silver fan-in)
 
-Each source is normalized in its own transformation. A staging target takes all of them in `sources`, then a second source reads the staging table as a change data feed, and an SCD2 target writes the result. The [retail example](tested-medallion-example.md) shows this.
+Each source is normalized in its own transformation. A staging target takes all of them in `sources`, then a second source streams the staging table back (`as_view: false`), and an SCD2 target writes the result. The [retail example](tested-medallion-example.md) shows this.
 
 ### Materialized views (gold)
 
@@ -75,7 +75,7 @@ Assistant reads SKILL.md (workflow, rules, router)
     +-- references/nodespec-reference.md   field-level schema detail
     +-- references/patterns.md             pattern recipes
     +-- references/bundle-and-config.md    bundle, substitutions, settings
-    +-- examples/retail_pipeline/          complete, validated specs
+    +-- examples/retail_pipeline/          validated example specs
     +-- assets/                            pipeline resource and substitution templates
     |
     v

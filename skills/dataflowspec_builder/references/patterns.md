@@ -72,15 +72,17 @@ Two or more sources appended into one staging table, then merged into a history 
 
 ```json
 { "name": "orders_staging", "node_type": "target",
-  "config": { "database": "{silver_schema}", "table": "orders_staging",
-              "sources": ["v_orders_web_clean", "v_orders_pos"] } },
-{ "name": "v_orders_staging_cdf", "node_type": "source", "source_type": "delta",
-  "config": { "mode": "stream", "database": "{silver_schema}", "table": "orders_staging", "cdf_enabled": true } },
+  "config": { "table": "orders_staging",
+              "sources": ["v_orders_web_clean", "v_orders_pos_clean"] } },
+{ "name": "v_orders_staging", "node_type": "source", "source_type": "delta",
+  "config": { "mode": "stream", "table": "orders_staging", "as_view": false } },
 { "name": "target_orders_silver", "node_type": "target",
   "config": { "database": "{silver_schema}", "table": "orders_silver",
               "cdc_settings": { "keys": ["order_id"], "sequence_by": "updated_at", "scd_type": "2" },
-              "sources": ["v_orders_staging_cdf"] } }
+              "sources": ["v_orders_staging"] } }
 ```
+
+The staging target and the staging read have no `database`, and the read has no `cdf_enabled`. The staging table lands in the pipeline's default schema, which the scaffold sets to the layer schema (`{silver_schema}` here). The framework sees that `orders_staging` is produced in the same spec and reads it by that bare name (`as_view: false`), the same shape as the framework's multi-source streaming pattern sample. If the pipeline's default schema is not the layer schema, the bare read does not find the table. Do not read the staging table's change data feed unless the staging target sets `delta.enableChangeDataFeed`.
 
 Every source must produce the same columns, in any order, because the flows append into one table. Add or remove a source by editing its `sources` entry. Pin flow names with `{ "view": "...", "flow": "..." }` if they must stay stable across edits. Full example: `examples/retail_pipeline/src/dataflows/retail_silver/dataflowspec/orders_silver_main.json`.
 
@@ -119,7 +121,7 @@ A SQL step, then a Python step, then a SQL step. Name each upstream explicitly. 
   "config": { "sql_statement": "SELECT order_id, customer_id, order_total FROM STREAM(v_enrich)" } }
 ```
 
-The target lists only the last step: `"sources": ["v_shape"]`. Python callables take a DataFrame and return one: `def apply_transform(df): ...`.
+The target lists only the last step: `"sources": ["v_shape"]`. Python callables take a DataFrame and return one. With `function_path`, the file must define `apply_transform(df)`. With `python_module`, the value names the function itself (`retail_transforms.add_tax` loads `add_tax` from `src/python/retail_transforms.py`). When `tokens` are set, the function also receives them: `(df, tokens)`.
 
 ## Materialized view (gold)
 
@@ -131,12 +133,12 @@ The target lists only the last step: `"sources": ["v_shape"]`. Python callables 
         "database": "{gold_schema}",
         "table": "sales_summary",
         "table_type": "mv",
-        "sql_statement": "SELECT channel, CAST(updated_at AS DATE) AS order_date, SUM(order_total) AS total_sales FROM live.orders_silver WHERE __END_AT IS NULL GROUP BY channel, CAST(updated_at AS DATE)"
+        "sql_statement": "SELECT channel, CAST(updated_at AS DATE) AS order_date, SUM(order_total) AS total_sales FROM {silver_schema}.orders_silver WHERE __END_AT IS NULL GROUP BY channel, CAST(updated_at AS DATE)"
     }
 }
 ```
 
-To feed the view from a node instead of inline SQL, add a `sources` entry. Do not put a source view on the target.
+To feed the view from a node instead of inline SQL, add a `sources` entry. Do not put a source view on the target. Use one MV target per spec file when it is fed by a node, and do not feed an MV and a streaming table from the same source node in one file ([#185](https://github.com/databricks-solutions/lakeflow_framework/issues/185), [#196](https://github.com/databricks-solutions/lakeflow_framework/issues/196)).
 
 ## Snapshot CDC
 
@@ -248,3 +250,59 @@ Use a template when many tables share one shape. Define the template once in `sr
 ```
 
 Template definitions use `${param.<name>}` placeholders and the `parameters` block. See `examples/retail_pipeline/src/templates/cdc_ingestion_template.json`.
+
+Shared values go in `global_defaults`. Each parameter set is merged over them, and per-set keys win:
+
+```json
+{
+    "template": "cdc_ingestion_template",
+    "global_defaults": { "sequenceBy": "updated_at" },
+    "parameter_sets": [
+        { "dataFlowId": "products_bronze", "sourceTable": "products_raw", "targetTable": "products_bronze",
+          "schemaPath": "products_schema.json", "keys": ["product_id"] }
+    ]
+}
+```
+
+One parameter set gives one data flow. To feed **one** target from a list of similar sources (multi-source streaming), use `$for_each` in the template definition instead of several parameter sets that write the same table. `$for_each` names a `list` parameter, `as` names the item, and `${<as>.<field>}` reads item fields. It works only in nodespec template bodies: as an item of `nodes` (with `node`), or as the value of an array such as `target.config.sources` (with `value`). Nested `$for_each` is not supported.
+
+```json
+"nodes": [
+    { "$for_each": "sources", "as": "src",
+      "node": { "name": "v_${src.sourceTable}", "node_type": "source", "source_type": "cloud_files",
+                "config": { "path": "${src.filePath}", "schema_path": "${param.schemaPath}",
+                            "reader_options": "${param.readerOptions}" } } },
+    { "name": "target_${param.targetTable}", "node_type": "target",
+      "config": { "table": "${param.targetTable}",
+                  "sources": { "$for_each": "sources", "as": "src",
+                               "value": { "view": "v_${src.sourceTable}", "flow": "f_${src.sourceTable}" } } } }
+]
+```
+
+Declare `"sources": { "type": "list", "required": true }` in `parameters`. The full reference is `docs/source/features/metadata/templates.rst` in the framework repository.
+
+## YAML specs
+
+Any spec, template, or usage file can be YAML instead of JSON (`*_main.yaml`). The keys are the same:
+
+```yaml
+data_flow_id: customers_bronze
+data_flow_group: retail_bronze
+nodes:
+  - name: v_customers_raw
+    node_type: source
+    source_type: cloud_files
+    config:
+      path: "{landing_path}/customers/"
+      schema_path: customers_schema.json
+      reader_options:
+        cloudFiles.format: json
+  - name: target_customers_bronze
+    node_type: target
+    config:
+      database: "{bronze_schema}"
+      table: customers_bronze
+      sources: [v_customers_raw]
+```
+
+Quote values that start with `{`, because YAML reads an unquoted `{` as an inline mapping.

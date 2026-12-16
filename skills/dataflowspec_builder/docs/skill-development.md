@@ -11,7 +11,7 @@ skills/dataflowspec_builder/
 ├── docs/                 # Guides for people (published)
 ├── references/           # Detail the agent loads on demand (not published)
 ├── examples/
-│   └── retail_pipeline/  # Complete, validated specs
+│   └── retail_pipeline/  # Validated example specs
 ├── assets/               # Templates the agent copies
 └── scripts/              # Scaffold script, validators, and deploy helpers
 ```

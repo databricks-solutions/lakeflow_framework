@@ -82,7 +82,7 @@ databricks bundle deploy -t dev
 |-------|--------|
 | [Getting Started](docs/getting-started.md) | Install paths, first run |
 | [Example Prompts](docs/example-prompts.md) | Prompts and what each one produces |
-| [Example Pipeline](docs/tested-medallion-example.md) | A complete bronze, silver, and gold bundle |
+| [Example Pipeline](docs/tested-medallion-example.md) | Validated bronze, silver, and gold example specs |
 | [Architecture](docs/architecture.md) | How the framework and the skill fit together |
 | [Skill Development](docs/skill-development.md) | Changing the skill and its references |
 
@@ -99,7 +99,7 @@ skills/dataflowspec_builder/
 │   ├── bundle-and-config.md
 │   └── legacy-specs.md       # Deprecated formats
 ├── examples/
-│   └── retail_pipeline/      # Complete, validated bundle
+│   └── retail_pipeline/      # Validated example specs (no bundle files)
 ├── assets/
 │   ├── pipeline-resource-templates/
 │   └── substitution-templates/

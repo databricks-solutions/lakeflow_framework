@@ -54,7 +54,7 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 | `data_flow_id` | `<entity>_<layer>` | `customers_bronze` |
 | Spec filename | `<entity>_<layer>_main.<ext>` | `customers_bronze_main.json` |
 | Source node | `v_<source_name>` | `v_customers` |
-| Transformation node | `t_<step_name>` (or `v_<entity>_<step>`) | `t_orders_clean` |
+| Transformation node | `v_<entity>_<step>` | `v_orders_clean` |
 | Target node | `target_<target_table>` | `target_customers_bronze` |
 | Schema / DQE files | `<entity>_schema.json`, `<entity>_dqe.json` | `customers_schema.json` |
 | Layer schema tokens | `{bronze_schema}`, `{silver_schema}`, `{gold_schema}` | `main.retail_bronze` |
@@ -121,12 +121,14 @@ Ingest a Delta table with SCD Type 1 and nothing else:
 
 `data_flow_type` may be omitted (it defaults to `nodespec`). Add `"data_flow_type": "nodespec"` only if the team prefers to be explicit.
 
-A complete, validated bundle is in `examples/retail_pipeline/`. Use it as the reference for layout and for how the pieces fit: bronze ingestion with DQ and quarantine, silver fan-in with SCD2, a gold materialized view, and a template.
+Validated example specs are in `examples/retail_pipeline/` (specs, schemas, expectations, and a template; no `databricks.yml` or resources). Use them as the reference for layout and for how the pieces fit: bronze ingestion with DQ and quarantine, silver fan-in with SCD2, a gold materialized view, and a template.
 
 ## Rules that prevent common mistakes
 
 - **Use nodespec keys.** Nodespec is `snake_case`. Keep camelCase only for Spark option names (`cloudFiles.format`, `kafka.bootstrap.servers`) and for legacy specs.
 - **Wire every node explicitly.** A target lists what feeds it in `sources`. A SQL transformation names its input inside the SQL (`FROM STREAM(v_customers)`). A Python transformation names its input in `config.source`.
+- **Reference the view name, not just the node name.** A source or transformation becomes a view named after the node with a `v_` prefix added when the name does not already start with `v_` (`orders_clean` becomes `v_orders_clean`). Start node names with `v_` so SQL can use the node name as written.
+- **Use `live.` only inside one pipeline.** `live.<table>` resolves only datasets of the same pipeline. With the scaffold, each data flow group is its own pipeline, so read tables from other pipelines as `{<layer>_schema}.<table>`.
 - **Do not write an empty quarantine.** Omit `quarantine` for no quarantine. `"quarantine": {}` is invalid.
 - **Set `framework.sourcePath` from the variable, with no prefix.** Write `${var.framework_source_path}`. The variable already holds the full `/Workspace/...` path, so adding `/Workspace/` produces `/Workspace//Workspace/...`.
 - **Use the right configuration keys.** Log level is `logLevel`. Operational metadata is `features.operationalMetadataEnabled` in the spec, or `config_flags` on a target. Builder threading is `pipeline_builder_disable_threading` and `override_max_workers`. There is no `parallelization` block.
@@ -135,6 +137,7 @@ A complete, validated bundle is in `examples/retail_pipeline/`. Use it as the re
 - **Do not invent fields.** The nodespec schema has `additionalProperties: false`, so an unknown key is an error. Check `references/nodespec-reference.md` first. There is no `soft_delete` key: model deletes with `apply_as_deletes`.
 - **Keep materialized views and streaming tables apart.** `cdc_settings`, `table_migration`, and `once` are streaming-table-only. `sql_statement`, `sql_path`, `refresh_policy`, and `private` are materialized-view-only.
 - **Use the framework's tokens.** Reference schemas and volumes with `{token}` names defined in the substitution file, not hard-coded paths.
+- **Avoid the known materialized view defects.** Give each materialized view target fed by a node its own spec file, or define it with inline `sql_statement`. Two MV targets on shared source views ([#185](https://github.com/databricks-solutions/lakeflow_framework/issues/185)), or a streaming table and an MV on the same source node ([#196](https://github.com/databricks-solutions/lakeflow_framework/issues/196)), fail with `Cannot redefine dataset`. `enabled: false` on an MV target is ignored ([#197](https://github.com/databricks-solutions/lakeflow_framework/issues/197)).
 - **Every source in a fan-in produces the same columns.** A target with several `sources` appends them into one table, so normalise each source first (see `references/patterns.md`).
 
 ## Validation
@@ -160,7 +163,7 @@ Load these on demand. Do not load them all up front.
 | `references/patterns.md` | Choosing a pattern, or building CDC, fan-in, joins, snapshots, quarantine, or templates |
 | `references/bundle-and-config.md` | Writing `databricks.yml`, the pipeline resource, substitutions, secrets, logging, or framework settings |
 | `references/legacy-specs.md` | Generating (on explicit request), maintaining, or migrating a legacy `standard`, `flow`, or `materialized_view` spec |
-| `examples/retail_pipeline/` | Seeing a complete, validated bundle |
+| `examples/retail_pipeline/` | Seeing validated example specs |
 | `assets/pipeline-resource-templates/` | Starting a pipeline resource YAML |
 | `assets/substitution-templates/` | Starting a substitutions file |
 

@@ -3,7 +3,7 @@ resources:
     PIPELINE_NAME:
       name: PIPELINE_NAME
       catalog: ${var.catalog}
-      schema: ${var.schema}
+      schema: ${var.schema}_${var.layer}
       channel: CURRENT
       serverless: true
       libraries:
