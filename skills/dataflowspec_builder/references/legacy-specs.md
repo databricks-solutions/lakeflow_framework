@@ -166,6 +166,32 @@ Use one of `sourceView`, `sqlPath`, or `sqlStatement` per materialized view. Sev
 
 Older legacy specs can be loaded by a newer framework through data flow spec versioning. A spec opts in with `"dataFlowVersion": "<version>"`, or the pipeline bundle sets `dataflow_spec_version` in `src/pipeline_configs/global.json` (or `global.yaml`) for every spec. It is not a key in the pipeline resource's `configuration:` block. The framework then applies the mapping file `src/lakeflow_framework/config/default/dataflow_spec_mapping/<version>/dataflow_spec_mapping.json`, which uses the operations `rename_all`, `rename_specific`, `move`, and `delete`. Specs do not carry mappings themselves. Do not invent a version or mapping block: see `docs/source/features/environments/versioning-dataflow-specs.rst` for the available versions and the mapping format. New specs do not need this.
 
+A legacy spec opts in to a mapping version (excerpt):
+
+```json
+{
+    "dataFlowId": "customers_bronze",
+    "dataFlowGroup": "retail_bronze",
+    "dataFlowType": "standard",
+    "dataFlowVersion": "0.1.0",
+    "sourceType": "delta",
+    "targetFormat": "delta",
+    "targetDetails": { "table": "customers_bronze", "cdcApplyChanges": { "keys": ["customer_id"] } }
+}
+```
+
+The framework's `0.1.0` mapping file then rewrites the old keys before validation, for example `cdcApplyChanges` to `cdcSettings`:
+
+```json
+{
+    "global": {
+        "rename_all": { "cdcApplyChanges": "cdcSettings" },
+        "rename_specific": { "targetDetails.topic": "targetDetails.name" },
+        "move": { "targetDetails.topic": "targetDetails.kafkaOptions.topic" }
+    }
+}
+```
+
 ## Known legacy defects
 
 Do not copy these patterns into new work:
