@@ -36,6 +36,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
+GROUPS_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*(,[A-Za-z][A-Za-z0-9_-]*)*$")
 IDENTIFIER_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 LAYERS = ("bronze", "silver", "gold")
 DEFAULT_WORKSPACE_HOST = "https://<your-workspace>.cloud.databricks.com"
@@ -137,7 +138,7 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
         "(databricks.yml, pipeline resource, substitutions). Specs are written separately.",
     )
     parser.add_argument("--name", required=True, help="Bundle name")
-    parser.add_argument("--group", help="Data flow group to load (default: <name>_<layer>)")
+    parser.add_argument("--group", help="Data flow group(s) to load, comma-separated (default: <name>_<layer>)")
     parser.add_argument("--catalog", required=True, help="Unity Catalog name")
     parser.add_argument("--schema", required=True, help="Base schema name. Layer schemas are derived from it.")
     parser.add_argument("--layer", choices=LAYERS, default="bronze", help="Default medallion layer (default: bronze)")
@@ -161,8 +162,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
         if not IDENTIFIER_PATTERN.match(value):
             parser.error(f"'{value}' must start with a letter and contain only letters, digits, or '_'")
     args.group = args.group or f"{args.name}_{args.layer}"
-    if not IDENTIFIER_PATTERN.match(args.group):
-        parser.error("--group must start with a letter and contain only letters, digits, or '_'")
+    if not GROUPS_PATTERN.match(args.group):
+        parser.error("--group must be comma-separated names of letters, digits, '_' or '-', each starting with a letter")
     args.environments = [e.strip() for e in args.environments.split(",") if e.strip()]
     for env in args.environments:
         if not IDENTIFIER_PATTERN.match(env):
@@ -199,7 +200,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(f"Bundle boilerplate written to: {base}")
     print("Next steps:")
     print("  1. Set workspace.host in databricks.yml for each target")
-    print("  2. Write Data Flow Specs under src/dataflows/" + args.group + "/ from the requirements")
+    print("  2. Write Data Flow Specs under src/dataflows/<group>/ for " + args.group + ", from the requirements")
     print(f"  3. Validate: python <framework>/scripts/validate_dataflows.py {base}/src/dataflows")
     print(f"  4. Deploy: cd {base} && databricks bundle deploy -t {args.environments[0]}")
     return 0

@@ -166,6 +166,15 @@ class TestScaffoldBoilerplate:
         assert result.returncode != 0
         assert "Refusing to overwrite" in result.stderr
 
+    def test_group_defaults_from_hyphenated_name_and_accepts_a_list(self, tmp_path: Path):
+        assert _scaffold(tmp_path / "a", name="retail-sales").returncode == 0
+        result = _scaffold(tmp_path / "b", "--group", "retail_bronze,retail_silver")
+        assert result.returncode == 0, result.stderr
+        resource = yaml.safe_load((tmp_path / "b" / "retail" / "resources" / "retail_pipeline.yml").read_text())
+        config = resource["resources"]["pipelines"]["retail_pipeline"]["configuration"]
+        assert config["pipeline.dataFlowGroupFilter"] == "retail_bronze,retail_silver"
+        assert _scaffold(tmp_path / "c", "--group", "bad group").returncode != 0
+
     def test_rejects_path_traversal_in_name(self, tmp_path: Path):
         result = _scaffold(tmp_path, name="../escape")
         assert result.returncode != 0
