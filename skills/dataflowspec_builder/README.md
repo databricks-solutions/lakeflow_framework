@@ -62,7 +62,7 @@ Give your assistant a requirements doc, a technical spec, or a plain-language de
 
 ```bash
 python scripts/scaffold_lakeflow_bundle.py \
-  --name retail --catalog main --schema retail \
+  --name retail --group retail_bronze --catalog main --schema retail \
   --layer bronze --environments dev,prod
 ```
 
