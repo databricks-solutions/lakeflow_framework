@@ -49,7 +49,7 @@ Flow names default to `f_<node name>`. Pin the flow name with the object form if
 | `database` | Schema that holds `table`. |
 | `table_path` | Alternative to `database` and `table`. |
 | `mode` | `stream` (default) or `batch`. |
-| `cdf_enabled` | Read the Change Data Feed. |
+| `cdf_enabled` | Read the Change Data Feed. The source table must have `delta.enableChangeDataFeed` set. When a target in the same bundle writes that table, set it in that target's `table_properties`. |
 | `cdf_change_type_override` | Subset of `insert`, `update_postimage`, `delete`. |
 | `select_exp`, `where_clause` | Arrays of SQL expressions. |
 | `schema_path` | `.json` or `.ddl` file. |

@@ -73,16 +73,17 @@ Two or more sources appended into one staging table, then merged into a history 
 ```json
 { "name": "orders_staging", "node_type": "target",
   "config": { "database": "{silver_schema}", "table": "orders_staging",
+              "table_properties": { "delta.enableChangeDataFeed": "true" },
               "sources": ["v_orders_web_clean", "v_orders_pos"] } },
-{ "name": "v_orders_staging", "node_type": "source", "source_type": "delta",
-  "config": { "mode": "stream", "database": "{silver_schema}", "table": "orders_staging" } },
+{ "name": "v_orders_staging_cdf", "node_type": "source", "source_type": "delta",
+  "config": { "mode": "stream", "database": "{silver_schema}", "table": "orders_staging", "cdf_enabled": true } },
 { "name": "target_orders_silver", "node_type": "target",
   "config": { "database": "{silver_schema}", "table": "orders_silver",
               "cdc_settings": { "keys": ["order_id"], "sequence_by": "updated_at", "scd_type": "2" },
-              "sources": ["v_orders_staging"] } }
+              "sources": ["v_orders_staging_cdf"] } }
 ```
 
-The staging read names the same `database` and `table` as the staging target, and streams the table without `cdf_enabled`. Do not read the staging table's change data feed unless the staging target sets `delta.enableChangeDataFeed`.
+The staging target sets `delta.enableChangeDataFeed`, because `v_orders_staging_cdf` reads its change data feed.
 
 Every source must produce the same columns, in any order, because the flows append into one table. Add or remove a source by editing its `sources` entry. Pin flow names with `{ "view": "...", "flow": "..." }` if they must stay stable across edits. Full example: `examples/retail_pipeline/src/dataflows/retail_silver/dataflowspec/orders_silver_main.json`.
 

@@ -38,15 +38,15 @@ The source is an Auto Loader stream. Expectations drop rows that fail the checks
 
 ### Silver: orders from two sources
 
-Two bronze streams are normalized separately, then fanned into one staging table. The SCD Type 2 target reads the staging table as a stream, so each order keeps its history.
+Two bronze streams are normalized separately, then fanned into one staging table. The SCD Type 2 target reads the staging table as a change data feed, so each order keeps its history.
 
 Data path, in order:
 
 1. `v_orders_web` (bronze stream) feeds `v_orders_web_clean`, a SQL transformation that casts and tags web orders.
 2. `v_orders_pos` (bronze stream) is the point-of-sale source.
 3. `orders_staging` is a target that takes both sources in `sources`.
-4. `v_orders_staging` reads `orders_staging` back as a stream.
-5. `orders_silver` is an SCD Type 2 target fed by `v_orders_staging`.
+4. `v_orders_staging_cdf` reads `orders_staging` back as a stream.
+5. `orders_silver` is an SCD Type 2 target fed by `v_orders_staging_cdf`.
 
 ### Gold: daily sales
 

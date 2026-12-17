@@ -68,6 +68,20 @@ class TestExampleSpecs:
                     missing.append(f"{spec_path.name}: {path}")
         assert missing == []
 
+    def test_cdf_reads_target_tables_with_cdf_enabled(self):
+        targets, reads = {}, []
+        for spec_path in _example_specs():
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            for node in spec.get("nodes", []):
+                config = node.get("config", {})
+                if node.get("node_type") == "target":
+                    props = config.get("table_properties") or {}
+                    targets[config.get("table")] = props.get("delta.enableChangeDataFeed") == "true"
+                elif config.get("cdf_enabled"):
+                    reads.append((spec_path.name, config.get("table")))
+        offenders = [f"{name}: {table}" for name, table in reads if targets.get(table) is False]
+        assert offenders == []
+
     def test_no_live_schema_references(self):
         # The LIVE schema is deprecated in SDP's default publishing mode.
         pattern = re.compile(r"\blive\.", re.IGNORECASE)
