@@ -137,7 +137,6 @@ A complete, validated bundle is in `examples/retail_pipeline/`. Use it as the re
 - **Do not invent fields.** The nodespec schema has `additionalProperties: false`, so an unknown key is an error. Check `references/nodespec-reference.md` first. There is no `soft_delete` key: model deletes with `apply_as_deletes`.
 - **Keep materialized views and streaming tables apart.** `cdc_settings`, `table_migration`, and `once` are streaming-table-only. `sql_statement`, `sql_path`, `refresh_policy`, and `private` are materialized-view-only.
 - **Use the framework's tokens.** Reference schemas and volumes with `{token}` names defined in the substitution file, not hard-coded paths.
-- **Avoid the known materialized view defects.** Give each materialized view target fed by a node its own spec file, or define it with inline `sql_statement`. Two MV targets on shared source views ([#185](https://github.com/databricks-solutions/lakeflow_framework/issues/185)), or a streaming table and an MV on the same source node ([#196](https://github.com/databricks-solutions/lakeflow_framework/issues/196)), fail with `Cannot redefine dataset`. `enabled: false` on an MV target is ignored ([#197](https://github.com/databricks-solutions/lakeflow_framework/issues/197)).
 - **Every source in a fan-in produces the same columns.** A target with several `sources` appends them into one table, so normalise each source first (see `references/patterns.md`).
 
 ## Validation

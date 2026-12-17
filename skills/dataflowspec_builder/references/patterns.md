@@ -139,7 +139,7 @@ The target lists only the last step: `"sources": ["v_shape"]`. Python callables 
 }
 ```
 
-To feed the view from a node instead of inline SQL, add a `sources` entry. Do not put a source view on the target. Use one MV target per spec file when it is fed by a node, and do not feed an MV and a streaming table from the same source node in one file ([#185](https://github.com/databricks-solutions/lakeflow_framework/issues/185), [#196](https://github.com/databricks-solutions/lakeflow_framework/issues/196)).
+To feed the view from a node instead of inline SQL, add a `sources` entry. Do not put a source view on the target.
 
 ## Snapshot CDC
 

@@ -18,7 +18,7 @@ Keys are `snake_case`. Keep the spec flat: nodes are listed top to bottom in dat
 
 ## Node envelope
 
-Every node has `name`, `node_type`, and (except targets) a kind field. Optional on every node: `enabled` (default `true`; currently ignored on materialized view targets, see [#197](https://github.com/databricks-solutions/lakeflow_framework/issues/197)) and `output_view_name` (sources and transformations only, overrides the generated view name).
+Every node has `name`, `node_type`, and (except targets) a kind field. Optional on every node: `enabled` (default `true`) and `output_view_name` (sources and transformations only, overrides the generated view name).
 
 | `node_type` | Kind field | Allowed values | Creates |
 |-------------|-----------|----------------|---------|
@@ -203,6 +203,6 @@ Required: `enabled`, `catalog_type` (`hms` or `uc`), `source` (with `database` a
 - The framework turns the graph into its internal flow format at build time, so all features work the same as in the legacy formats.
 - A target that another node consumes becomes a staging table. The terminal target becomes the main table.
 - Each entry in `sources` becomes a flow. The flow type is `merge` when the target has `cdc_settings`, otherwise `append_view`.
-- Each `table_type: "mv"` target becomes its own materialized view. Keep each MV fed by a node in its own spec file: MV targets that share source views ([#185](https://github.com/databricks-solutions/lakeflow_framework/issues/185)), or share a source node with a streaming table target ([#196](https://github.com/databricks-solutions/lakeflow_framework/issues/196)), fail with `Cannot redefine dataset`.
+- Each `table_type: "mv"` target becomes its own materialized view.
 
 See `legacy-specs.md` for the legacy-to-nodespec mapping, and the framework reference at `docs/source/build/spec-reference/nodespec.rst` for the full list.
