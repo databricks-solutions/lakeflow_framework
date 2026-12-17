@@ -8,7 +8,7 @@ requirements, and validates them with the framework's validate_dataflows.py.
 
 Writes:
 - databricks.yml (bundle, variables, one target per environment)
-- resources/<name>_pipeline.yml (pipeline resource, filtered to the group <name>_<layer>)
+- resources/<name>_pipeline.yml (pipeline resource, filtered to --group)
 - src/pipeline_configs/<env>_substitutions.json (one per environment)
 
 Token naming (defaults, overridable in the substitution files):
@@ -21,7 +21,7 @@ in each <env>_substitutions.json, not by suffixing schema or path names.
 
 Usage:
     python scaffold_lakeflow_bundle.py \\
-        --name retail --catalog main --schema retail \\
+        --name retail --group retail_bronze --catalog main --schema retail \\
         --layer bronze --environments dev,test,prod \\
         --workspace-host "https://<your-workspace>.cloud.databricks.com"
 
@@ -138,7 +138,8 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
         "(databricks.yml, pipeline resource, substitutions). Specs are written separately.",
     )
     parser.add_argument("--name", required=True, help="Bundle name")
-    parser.add_argument("--group", help="Data flow group(s) to load, comma-separated (default: <name>_<layer>)")
+    parser.add_argument(
+        "--group", required=True, help="Data flow group(s) to load, comma-separated. Must match data_flow_group in the specs.")
     parser.add_argument("--catalog", required=True, help="Unity Catalog name")
     parser.add_argument("--schema", required=True, help="Base schema name. Layer schemas are derived from it.")
     parser.add_argument("--layer", choices=LAYERS, default="bronze", help="Default medallion layer (default: bronze)")
@@ -161,7 +162,6 @@ def parse_args(argv: List[str]) -> argparse.Namespace:
     for value in (args.catalog, args.schema):
         if not IDENTIFIER_PATTERN.match(value):
             parser.error(f"'{value}' must start with a letter and contain only letters, digits, or '_'")
-    args.group = args.group or f"{args.name}_{args.layer}"
     if not GROUPS_PATTERN.match(args.group):
         parser.error("--group must be comma-separated names of letters, digits, '_' or '-', each starting with a letter")
     args.environments = [e.strip() for e in args.environments.split(",") if e.strip()]

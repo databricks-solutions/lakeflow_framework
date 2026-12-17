@@ -77,7 +77,7 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 
 ```bash
 python scripts/scaffold_lakeflow_bundle.py \
-  --name retail --catalog main --schema retail \
+  --name retail --group retail_bronze --catalog main --schema retail \
   --layer bronze --environments dev,test,prod \
   --workspace-host "https://<your-workspace>.cloud.databricks.com"
 ```

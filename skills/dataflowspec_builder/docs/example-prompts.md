@@ -141,7 +141,7 @@ Use this requirements doc to build a new bronze bundle named retail in main.reta
 with dev and prod environments. [attach the doc]
 ```
 
-**Produces:** the specs, schemas, and expectations from the document, plus the bundle boilerplate from `scripts/scaffold_lakeflow_bundle.py --name retail --catalog main --schema retail --environments dev,prod`. The assistant lists any columns or keys it could not confirm as assumptions.
+**Produces:** the specs, schemas, and expectations from the document, plus the bundle boilerplate from `scripts/scaffold_lakeflow_bundle.py --name retail --group retail_bronze --catalog main --schema retail --environments dev,prod`. The assistant lists any columns or keys it could not confirm as assumptions.
 
 ### Validate before deploying
 
