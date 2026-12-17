@@ -33,7 +33,7 @@ The framework picks the spec target (the table that drives the main flow) automa
 ## Wiring nodes together
 
 - A **target** lists what feeds it in `config.sources`. Each item is an upstream node name, or `{ "view": "<node>", "flow": "<flow name>" }` to pin a flow name.
-- A **SQL transformation** names its inputs in the SQL: `FROM STREAM(v_customer)` for streaming, or `FROM live.<table>` for a table produced in the same pipeline. A table from another data flow group (another pipeline) is read as `{<layer>_schema}.<table>`.
+- A **SQL transformation** names its inputs in the SQL: `FROM STREAM(v_customer)` for streaming, or `FROM {<layer>_schema}.<table>` for a table. Do not use the deprecated `live.` prefix.
 - A **Python transformation** names its upstream node in `config.source`. Set it whenever you chain transformations.
 - A **source** names what it reads (`database` and `table`, `path`, or `reader_options`).
 

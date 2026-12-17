@@ -68,19 +68,10 @@ class TestExampleSpecs:
                     missing.append(f"{spec_path.name}: {path}")
         assert missing == []
 
-    def test_live_reads_stay_inside_one_data_flow_group(self):
-        produced = {}
-        for spec_path in _example_specs():
-            spec = json.loads(spec_path.read_text(encoding="utf-8"))
-            for node in spec.get("nodes", []):
-                if node.get("node_type") == "target":
-                    produced.setdefault(spec["data_flow_group"], set()).add(node["config"].get("table"))
-        offenders = []
-        for spec_path in _example_specs():
-            spec = json.loads(spec_path.read_text(encoding="utf-8"))
-            for table in re.findall(r"\blive\.(\w+)", spec_path.read_text(encoding="utf-8")):
-                if table not in produced.get(spec.get("data_flow_group"), set()):
-                    offenders.append(f"{spec_path.name}: live.{table}")
+    def test_no_live_schema_references(self):
+        # The LIVE schema is deprecated in SDP's default publishing mode.
+        pattern = re.compile(r"\blive\.", re.IGNORECASE)
+        offenders = [str(p) for p in _skill_functional_files() if pattern.search(p.read_text(encoding="utf-8"))]
         assert offenders == []
 
     def test_example_template_is_a_valid_template_definition(self):
