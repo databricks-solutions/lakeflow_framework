@@ -72,17 +72,17 @@ Two or more sources appended into one staging table, then merged into a history 
 
 ```json
 { "name": "orders_staging", "node_type": "target",
-  "config": { "table": "orders_staging",
+  "config": { "database": "{silver_schema}", "table": "orders_staging",
               "sources": ["v_orders_web_clean", "v_orders_pos"] } },
 { "name": "v_orders_staging", "node_type": "source", "source_type": "delta",
-  "config": { "mode": "stream", "table": "orders_staging", "as_view": false } },
+  "config": { "mode": "stream", "database": "{silver_schema}", "table": "orders_staging" } },
 { "name": "target_orders_silver", "node_type": "target",
   "config": { "database": "{silver_schema}", "table": "orders_silver",
               "cdc_settings": { "keys": ["order_id"], "sequence_by": "updated_at", "scd_type": "2" },
               "sources": ["v_orders_staging"] } }
 ```
 
-The staging target and the staging read have no `database`, and the read has no `cdf_enabled`. The staging table lands in the pipeline's default schema, which the scaffold sets to the layer schema (`{silver_schema}` here). The framework sees that `orders_staging` is produced in the same spec and reads it by that bare name (`as_view: false`), the same shape as the framework's multi-source streaming pattern sample. If the pipeline's default schema is not the layer schema, the bare read does not find the table. Do not read the staging table's change data feed unless the staging target sets `delta.enableChangeDataFeed`.
+The staging read names the same `database` and `table` as the staging target, and streams the table without `cdf_enabled`. Do not read the staging table's change data feed unless the staging target sets `delta.enableChangeDataFeed`.
 
 Every source must produce the same columns, in any order, because the flows append into one table. Add or remove a source by editing its `sources` entry. Pin flow names with `{ "view": "...", "flow": "..." }` if they must stay stable across edits. Full example: `examples/retail_pipeline/src/dataflows/retail_silver/dataflowspec/orders_silver_main.json`.
 

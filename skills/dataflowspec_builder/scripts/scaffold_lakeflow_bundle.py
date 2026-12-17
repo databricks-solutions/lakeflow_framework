@@ -105,7 +105,7 @@ def pipeline_yml(pipeline_name: str, group: str) -> str:
     {pipeline_name}:
       name: {pipeline_name}
       catalog: ${{var.catalog}}
-      schema: ${{var.schema}}_${{var.layer}}
+      schema: ${{var.schema}}
       channel: CURRENT
       serverless: true
       libraries:

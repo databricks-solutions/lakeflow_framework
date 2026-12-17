@@ -45,7 +45,7 @@ Data path, in order:
 1. `v_orders_web` (bronze stream) feeds `v_orders_web_clean`, a SQL transformation that casts and tags web orders.
 2. `v_orders_pos` (bronze stream) is the point-of-sale source.
 3. `orders_staging` is a target that takes both sources in `sources`.
-4. `v_orders_staging` reads `orders_staging` back as a stream, directly from the table (`as_view: false`).
+4. `v_orders_staging` reads `orders_staging` back as a stream.
 5. `orders_silver` is an SCD Type 2 target fed by `v_orders_staging`.
 
 ### Gold: daily sales

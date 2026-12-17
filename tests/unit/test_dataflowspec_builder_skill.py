@@ -133,7 +133,6 @@ class TestScaffoldBoilerplate:
         resource = yaml.safe_load((tmp_path / "retail" / "resources" / "retail_pipeline.yml").read_text(encoding="utf-8"))
         pipeline = resource["resources"]["pipelines"]["retail_pipeline"]
         assert pipeline["configuration"]["pipeline.dataFlowGroupFilter"] == "retail_bronze"
-        assert pipeline["schema"] == "${var.schema}_${var.layer}"
         assert pipeline["configuration"]["framework.sourcePath"] == "${var.framework_source_path}"
 
     def test_substitution_tokens_follow_naming_standard(self, tmp_path: Path):

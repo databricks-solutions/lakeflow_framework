@@ -87,7 +87,7 @@ resources:
       channel: CURRENT
       serverless: true
       catalog: ${var.catalog}
-      schema: ${var.schema}_${var.layer}
+      schema: ${var.schema}
       libraries:
         - notebook:
             path: ${var.framework_source_path}/dlt_pipeline
@@ -100,8 +100,6 @@ resources:
 ```
 
 `logical_env` is an optional variable you define yourself. It is a free-form suffix for separate environments, for example `_dev`. Remove it from `name` if you do not use it.
-
-The pipeline `schema` is the layer schema (`${var.schema}_${var.layer}`, the same value as the `{<layer>_schema}` token), so tables a spec writes without a `database`, such as fan-in staging tables, land in that layer.
 
 Keep the pipeline `name` and the resource key distinct in your head: the key (`my_pipeline` above) is what `databricks bundle run` takes. The `name` is the display name in the workspace.
 

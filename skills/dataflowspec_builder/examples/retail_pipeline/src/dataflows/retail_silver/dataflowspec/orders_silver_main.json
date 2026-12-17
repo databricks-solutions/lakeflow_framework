@@ -36,6 +36,7 @@
             "name": "orders_staging",
             "node_type": "target",
             "config": {
+                "database": "{silver_schema}",
                 "table": "orders_staging",
                 "sources": ["v_orders_web_clean", "v_orders_pos"]
             }
@@ -46,8 +47,8 @@
             "source_type": "delta",
             "config": {
                 "mode": "stream",
-                "table": "orders_staging",
-                "as_view": false
+                "database": "{silver_schema}",
+                "table": "orders_staging"
             }
         },
         {
