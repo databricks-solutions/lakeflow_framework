@@ -75,7 +75,7 @@ Assistant reads SKILL.md (workflow, rules, router)
     +-- references/nodespec-reference.md   field-level schema detail
     +-- references/patterns.md             pattern recipes
     +-- references/bundle-and-config.md    bundle, substitutions, settings
-    +-- examples/retail_pipeline/          validated example specs
+    +-- examples/retail_pipeline/          complete, validated specs
     +-- assets/                            pipeline resource and substitution templates
     |
     v

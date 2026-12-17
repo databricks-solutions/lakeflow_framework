@@ -73,7 +73,7 @@ Two or more sources appended into one staging table, then merged into a history 
 ```json
 { "name": "orders_staging", "node_type": "target",
   "config": { "table": "orders_staging",
-              "sources": ["v_orders_web_clean", "v_orders_pos_clean"] } },
+              "sources": ["v_orders_web_clean", "v_orders_pos"] } },
 { "name": "v_orders_staging", "node_type": "source", "source_type": "delta",
   "config": { "mode": "stream", "table": "orders_staging", "as_view": false } },
 { "name": "target_orders_silver", "node_type": "target",
@@ -121,7 +121,7 @@ A SQL step, then a Python step, then a SQL step. Name each upstream explicitly. 
   "config": { "sql_statement": "SELECT order_id, customer_id, order_total FROM STREAM(v_enrich)" } }
 ```
 
-The target lists only the last step: `"sources": ["v_shape"]`. Python callables take a DataFrame and return one. With `function_path`, the file must define `apply_transform(df)`. With `python_module`, the value names the function itself (`retail_transforms.add_tax` loads `add_tax` from `src/python/retail_transforms.py`). When `tokens` are set, the function also receives them: `(df, tokens)`.
+The target lists only the last step: `"sources": ["v_shape"]`. Python callables take a DataFrame and return one: `def apply_transform(df): ...`.
 
 ## Materialized view (gold)
 

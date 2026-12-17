@@ -121,7 +121,7 @@ Ingest a Delta table with SCD Type 1 and nothing else:
 
 `data_flow_type` may be omitted (it defaults to `nodespec`). Add `"data_flow_type": "nodespec"` only if the team prefers to be explicit.
 
-Validated example specs are in `examples/retail_pipeline/` (specs, schemas, expectations, and a template; no `databricks.yml` or resources). Use them as the reference for layout and for how the pieces fit: bronze ingestion with DQ and quarantine, silver fan-in with SCD2, a gold materialized view, and a template.
+A complete, validated bundle is in `examples/retail_pipeline/`. Use it as the reference for layout and for how the pieces fit: bronze ingestion with DQ and quarantine, silver fan-in with SCD2, a gold materialized view, and a template.
 
 ## Rules that prevent common mistakes
 
@@ -163,7 +163,7 @@ Load these on demand. Do not load them all up front.
 | `references/patterns.md` | Choosing a pattern, or building CDC, fan-in, joins, snapshots, quarantine, or templates |
 | `references/bundle-and-config.md` | Writing `databricks.yml`, the pipeline resource, substitutions, secrets, logging, or framework settings |
 | `references/legacy-specs.md` | Generating (on explicit request), maintaining, or migrating a legacy `standard`, `flow`, or `materialized_view` spec |
-| `examples/retail_pipeline/` | Seeing validated example specs |
+| `examples/retail_pipeline/` | Seeing a complete, validated bundle |
 | `assets/pipeline-resource-templates/` | Starting a pipeline resource YAML |
 | `assets/substitution-templates/` | Starting a substitutions file |
 

@@ -83,7 +83,7 @@ Keep workspace hosts and profile names out of tracked files when the repository 
 resources:
   pipelines:
     my_pipeline:
-      name: my_pipeline
+      name: my_pipeline (${var.logical_env})
       channel: CURRENT
       serverless: true
       catalog: ${var.catalog}
@@ -99,7 +99,7 @@ resources:
         pipeline.dataFlowGroupFilter: retail_bronze
 ```
 
-To deploy several copies side by side, declare a variable such as `logical_env` (a free-form suffix, for example `_dev`) under `variables` in `databricks.yml`, and append `${var.logical_env}` to `name`. Referencing an undeclared variable fails `databricks bundle validate`.
+`logical_env` is an optional variable you define yourself. It is a free-form suffix for separate environments, for example `_dev`. Remove it from `name` if you do not use it.
 
 The pipeline `schema` is the layer schema (`${var.schema}_${var.layer}`, the same value as the `{<layer>_schema}` token), so tables a spec writes without a `database`, such as fan-in staging tables, land in that layer.
 

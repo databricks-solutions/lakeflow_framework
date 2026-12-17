@@ -15,8 +15,6 @@ python scripts/migrate_to_nodespec.py ./dataflows/ --output-dir ./dataflows_node
 
 After migrating, run the validator and review the output. Migration changes the format, not the logic, so check that the converted flows, joins, and expectations still mean what the original did.
 
-On a pipeline that is already running, also check that every flow, view, and target name is unchanged. Pin flow names with `{ "view": "...", "flow": "..." }` where the derived name differs. A renamed flow or view, or a changed target, forces a full refresh.
-
 ## Mapping from legacy to nodespec
 
 | Legacy | Nodespec |

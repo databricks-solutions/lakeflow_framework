@@ -33,22 +33,11 @@
             }
         },
         {
-            "name": "v_orders_pos_clean",
-            "node_type": "transformation",
-            "transformation_type": "sql",
-            "config": {
-                "sql_statement": "SELECT order_id, customer_id, CAST(order_total AS DECIMAL(12,2)) AS order_total, 'pos' AS channel, updated_at FROM STREAM(v_orders_pos) WHERE order_id IS NOT NULL"
-            }
-        },
-        {
             "name": "orders_staging",
             "node_type": "target",
             "config": {
                 "table": "orders_staging",
-                "sources": [
-                    "v_orders_web_clean",
-                    "v_orders_pos_clean"
-                ]
+                "sources": ["v_orders_web_clean", "v_orders_pos"]
             }
         },
         {
@@ -72,19 +61,13 @@
                     "delta.enableChangeDataFeed": "true"
                 },
                 "cdc_settings": {
-                    "keys": [
-                        "order_id"
-                    ],
+                    "keys": ["order_id"],
                     "sequence_by": "updated_at",
                     "scd_type": "2",
-                    "except_column_list": [
-                        "updated_at"
-                    ],
+                    "except_column_list": ["updated_at"],
                     "ignore_null_updates": true
                 },
-                "sources": [
-                    "v_orders_staging"
-                ]
+                "sources": ["v_orders_staging"]
             }
         }
     ]

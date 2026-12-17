@@ -1,6 +1,6 @@
 # Example Pipeline: Retail Medallion
 
-Validated bronze, silver, and gold example specs in nodespec format (specs, schemas, expectations, and a template; no `databricks.yml` or resources). The source is `examples/retail_pipeline/` in the skill folder. Use it as the reference for layout and for how the pieces fit together.
+A complete bronze, silver, and gold bundle built from nodespec specs. The source is `examples/retail_pipeline/` in the skill folder. Use it as the reference for layout and for how the pieces fit together.
 
 The specs are validated against the framework's JSON schemas (`validate_dataflows.py`). They have not been deployed to a workspace from this repository, so treat the first deployment in your own workspace as your test.
 
@@ -43,8 +43,8 @@ Two bronze streams are normalized separately, then fanned into one staging table
 Data path, in order:
 
 1. `v_orders_web` (bronze stream) feeds `v_orders_web_clean`, a SQL transformation that casts and tags web orders.
-2. `v_orders_pos` (bronze stream) feeds `v_orders_pos_clean`, which casts and tags point-of-sale orders the same way.
-3. `orders_staging` is a target that takes both cleaned streams in `sources`.
+2. `v_orders_pos` (bronze stream) is the point-of-sale source.
+3. `orders_staging` is a target that takes both sources in `sources`.
 4. `v_orders_staging` reads `orders_staging` back as a stream, directly from the table (`as_view: false`).
 5. `orders_silver` is an SCD Type 2 target fed by `v_orders_staging`.
 

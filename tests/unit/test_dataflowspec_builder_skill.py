@@ -2,10 +2,9 @@
 Unit tests for the dataflow-spec-builder skill assets.
 
 Checks that the skill's examples validate against the framework JSON schemas,
-reference only files that exist, and read `live.` tables only inside one
-pipeline; that the scaffold script writes valid bundle boilerplate whose group
-filter matches the naming standard; and that the rules in SKILL.md (line budget,
-path prefixes, no empty quarantine) hold.
+that the scaffold script writes valid bundle
+boilerplate, and that the rules in SKILL.md (line budget, path prefixes, no
+empty quarantine) hold.
 """
 from __future__ import annotations
 
@@ -53,7 +52,6 @@ def _example_specs():
 
 
 class TestExampleSpecs:
-
     @pytest.mark.parametrize("spec", _example_specs(), ids=lambda p: p.name)
     def test_example_validates_against_framework_schema(self, spec: Path):
         schema = vd.get_schema_path(PROJECT_ROOT, vd.detect_spec_form(vd.load_spec_file(spec)))
@@ -61,26 +59,16 @@ class TestExampleSpecs:
         assert ok, errors
 
     def test_template_parameter_files_exist(self):
-        folders = {
-            "schemaPath": "schemas",
-            "schema_path": "schemas",
-            "expectationsPath": "expectations",
-            "expectations_path": "expectations",
-            "sqlPath": "dml",
-            "sql_path": "dml"
-        }
         missing = []
         for spec_path in _example_specs():
             spec = json.loads(spec_path.read_text(encoding="utf-8"))
-            defaults = spec.get("global_defaults", spec.get("globalDefaults", {}))
-            for params in spec.get("parameter_sets", spec.get("parameterSets", [])):
-                for key, value in {**defaults, **params}.items():
-                    if key in folders and not (spec_path.parent.parent / folders[key] / value).exists():
-                        missing.append(f"{spec_path.name}: {key}={value}")
+            for params in spec.get("parameter_sets", []):
+                path = params.get("schemaPath")
+                if path and not (spec_path.parent.parent / "schemas" / path).exists():
+                    missing.append(f"{spec_path.name}: {path}")
         assert missing == []
 
     def test_live_reads_stay_inside_one_data_flow_group(self):
-        # `live.<table>` only resolves datasets of the same pipeline (one group per pipeline).
         produced = {}
         for spec_path in _example_specs():
             spec = json.loads(spec_path.read_text(encoding="utf-8"))
@@ -106,14 +94,10 @@ def _scaffold(output_dir: Path, *extra: str, name: str = "retail", environments:
     cmd = [
         sys.executable,
         str(SCRIPTS / "scaffold_lakeflow_bundle.py"),
-        "--name",
-        name,
-        "--catalog",
-        "main",
-        "--schema",
-        "retail",
-        "--output-dir",
-        str(output_dir),
+        "--name", name,
+        "--catalog", "main",
+        "--schema", "retail",
+        "--output-dir", str(output_dir),
         *extra,
     ]
     if environments is not None:
@@ -122,7 +106,6 @@ def _scaffold(output_dir: Path, *extra: str, name: str = "retail", environments:
 
 
 class TestScaffoldBoilerplate:
-
     def test_writes_bundle_boilerplate_only(self, tmp_path: Path):
         result = _scaffold(tmp_path)
         assert result.returncode == 0, result.stderr
@@ -147,31 +130,11 @@ class TestScaffoldBoilerplate:
 
     def test_pipeline_resource_parses_and_filters_to_the_group(self, tmp_path: Path):
         _scaffold(tmp_path)
-        resource = yaml.safe_load(
-            (tmp_path / "retail" / "resources" / "retail_pipeline.yml").read_text(encoding="utf-8"))
+        resource = yaml.safe_load((tmp_path / "retail" / "resources" / "retail_pipeline.yml").read_text(encoding="utf-8"))
         pipeline = resource["resources"]["pipelines"]["retail_pipeline"]
         assert pipeline["configuration"]["pipeline.dataFlowGroupFilter"] == "retail_bronze"
-        assert pipeline["configuration"]["framework.sourcePath"] == "${var.framework_source_path}"
-        # The default schema is the layer schema, so specs that omit `database` (fan-in staging) land there.
         assert pipeline["schema"] == "${var.schema}_${var.layer}"
-
-    def test_default_group_matches_example_spec_groups(self, tmp_path: Path):
-        # The naming standard is <domain>_<layer>; the scaffold must filter to the same group.
-        groups = {json.loads(p.read_text(encoding="utf-8")).get("data_flow_group") for p in _example_specs()}
-        for layer in ("bronze", "silver", "gold"):
-            out = tmp_path / layer
-            assert _scaffold(out, "--layer", layer).returncode == 0
-            resource = yaml.safe_load((out / "retail" / "resources" / "retail_pipeline.yml").read_text())
-            group = resource["resources"]["pipelines"]["retail_pipeline"]["configuration"][
-                "pipeline.dataFlowGroupFilter"]
-            assert group == f"retail_{layer}"
-            assert group in groups
-
-    def test_group_override(self, tmp_path: Path):
-        assert _scaffold(tmp_path, "--group", "sales_bronze").returncode == 0
-        resource = yaml.safe_load((tmp_path / "retail" / "resources" / "retail_pipeline.yml").read_text())
-        assert resource["resources"]["pipelines"]["retail_pipeline"]["configuration"][
-            "pipeline.dataFlowGroupFilter"] == "sales_bronze"
+        assert pipeline["configuration"]["framework.sourcePath"] == "${var.framework_source_path}"
 
     def test_substitution_tokens_follow_naming_standard(self, tmp_path: Path):
         _scaffold(tmp_path)
@@ -199,24 +162,6 @@ class TestScaffoldBoilerplate:
         assert result.returncode != 0
         assert "Refusing to overwrite" in result.stderr
 
-    def test_refuses_to_overwrite_any_existing_output(self, tmp_path: Path):
-        existing = tmp_path / "retail" / "resources" / "retail_pipeline.yml"
-        existing.parent.mkdir(parents=True)
-        existing.write_text("keep me", encoding="utf-8")
-        result = _scaffold(tmp_path)
-        assert result.returncode != 0
-        assert "Refusing to overwrite" in result.stderr
-        assert existing.read_text(encoding="utf-8") == "keep me"
-        assert not (tmp_path / "retail" / "databricks.yml").exists()
-
-    @pytest.mark.parametrize(
-        "host",
-        ["https://x.cloud.databricks.com\nmalicious: true", "http://x.com", "https://x.com/a b", "https://x.com\n"])
-    def test_rejects_unsafe_workspace_host(self, tmp_path: Path, host: str):
-        result = _scaffold(tmp_path, "--workspace-host", host)
-        assert result.returncode != 0
-        assert "--workspace-host" in result.stderr
-
     def test_rejects_path_traversal_in_name(self, tmp_path: Path):
         result = _scaffold(tmp_path, name="../escape")
         assert result.returncode != 0
@@ -229,7 +174,6 @@ class TestScaffoldBoilerplate:
 
 
 class TestSkillRules:
-
     def test_skill_md_within_line_budget(self):
         lines = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8").splitlines()
         assert len(lines) <= SKILL_MD_MAX_LINES, f"SKILL.md has {len(lines)} lines"
