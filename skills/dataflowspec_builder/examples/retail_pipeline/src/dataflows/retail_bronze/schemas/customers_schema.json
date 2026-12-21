@@ -1,0 +1,11 @@
+{
+    "type": "struct",
+    "fields": [
+        {"name": "customer_id", "type": "long", "nullable": false, "metadata": {}},
+        {"name": "email", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "full_name", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "country_code", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "signup_date", "type": "date", "nullable": true, "metadata": {}},
+        {"name": "updated_at", "type": "timestamp", "nullable": false, "metadata": {}}
+    ]
+}

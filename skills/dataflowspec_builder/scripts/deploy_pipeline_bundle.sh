@@ -9,7 +9,7 @@
 #   -t, --target       DABs target environment (default: dev)
 #   -p, --profile      Databricks CLI profile (default: DEFAULT)
 #   -r, --run          Also run the pipeline after deployment
-#   --pipeline-name    Pipeline name to run (required with -r, auto-detected if single)
+#   --pipeline-name    Resource key to run (required with -r if there is more than one)
 #   --destroy          Destroy the bundle instead of deploying
 #   -h, --help         Show this help message
 
@@ -29,10 +29,10 @@ usage() {
     echo "  -t, --target         DABs target (default: dev)"
     echo "  -p, --profile        Databricks CLI profile (default: DEFAULT)"
     echo "  -r, --run            Run pipeline after deploy"
-    echo "  --pipeline-name      Pipeline to run (auto-detected if single)"
+    echo "  --pipeline-name      Resource key to run (auto-detected if single)"
     echo "  --destroy            Destroy bundle instead of deploy"
     echo "  -h, --help           Show help"
-    exit 0
+    exit "${1:-0}"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -43,14 +43,14 @@ while [[ $# -gt 0 ]]; do
         -r|--run) RUN=true; shift ;;
         --pipeline-name) PIPELINE_NAME="$2"; shift 2 ;;
         --destroy) DESTROY=true; shift ;;
-        -h|--help) usage ;;
-        *) echo "Unknown option: $1"; usage ;;
+        -h|--help) usage 0 ;;
+        *) echo "Unknown option: $1"; usage 2 ;;
     esac
 done
 
 if [ -z "$BUNDLE_PATH" ]; then
     echo "Error: --bundle is required"
-    usage
+    usage 2
 fi
 
 if [ ! -d "$BUNDLE_PATH" ]; then
@@ -94,9 +94,22 @@ echo "=== Bundle deployed successfully ==="
 
 if $RUN; then
     if [ -z "$PIPELINE_NAME" ]; then
-        RESOURCE_FILES=$(ls resources/*.yml 2>/dev/null | head -1)
-        if [ -n "$RESOURCE_FILES" ]; then
-            PIPELINE_NAME=$(grep -m1 'name:' "$RESOURCE_FILES" | head -1 | sed 's/.*name: *//' | tr -d '"' | tr -d "'")
+        # bundle run takes the resource key under resources.pipelines, not the
+        # display name (the name: field). Read the keys one indent level below
+        # "pipelines:" in every resource file.
+        PIPELINE_KEYS=$(for f in resources/*.yml resources/*.yaml; do
+            [ -f "$f" ] || continue
+            awk '
+                /^[[:space:]]*pipelines:[[:space:]]*$/ { in_pipelines = 1; next }
+                in_pipelines && /^    [A-Za-z0-9_-]+:[[:space:]]*$/ {
+                    sub(/^    /, ""); sub(/:[[:space:]]*$/, ""); print; next
+                }
+                /^[^[:space:]]/ || /^  [^[:space:]]/ { in_pipelines = 0 }
+            ' "$f"
+        done)
+        KEY_COUNT=$(printf '%s\n' "$PIPELINE_KEYS" | sed '/^$/d' | wc -l | tr -d ' ')
+        if [ "$KEY_COUNT" = "1" ]; then
+            PIPELINE_NAME=$(printf '%s\n' "$PIPELINE_KEYS" | sed '/^$/d')
         fi
     fi
 
@@ -106,7 +119,8 @@ if $RUN; then
         databricks bundle run -t "$TARGET" -p "$PROFILE" "$PIPELINE_NAME"
     else
         echo ""
-        echo "Could not auto-detect pipeline name. Run manually:"
-        echo "  databricks bundle run -t $TARGET <pipeline_name>"
+        echo "Could not auto-detect a single pipeline resource key. Run manually:"
+        echo "  databricks bundle run -t $TARGET <resource_key>"
+        echo "Resource keys are under resources.pipelines in resources/*.yml."
     fi
 fi
