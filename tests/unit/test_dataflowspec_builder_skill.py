@@ -58,6 +58,36 @@ class TestExampleSpecs:
         ok, errors, _ = vd.validate_file(spec, schema)
         assert ok, errors
 
+    def test_template_parameter_files_exist(self):
+        missing = []
+        for spec_path in _example_specs():
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            for params in spec.get("parameter_sets", []):
+                path = params.get("schemaPath")
+                if path and not (spec_path.parent.parent / "schemas" / path).exists():
+                    missing.append(f"{spec_path.name}: {path}")
+        assert missing == []
+
+    def test_cdf_reads_target_tables_with_cdf_enabled(self):
+        targets, reads = {}, []
+        for spec_path in _example_specs():
+            spec = json.loads(spec_path.read_text(encoding="utf-8"))
+            for node in spec.get("nodes", []):
+                config = node.get("config", {})
+                if node.get("node_type") == "target":
+                    props = config.get("table_properties") or {}
+                    targets[config.get("table")] = props.get("delta.enableChangeDataFeed") == "true"
+                elif config.get("cdf_enabled"):
+                    reads.append((spec_path.name, config.get("table")))
+        offenders = [f"{name}: {table}" for name, table in reads if targets.get(table) is False]
+        assert offenders == []
+
+    def test_no_live_schema_references(self):
+        # The LIVE schema is deprecated in SDP's default publishing mode.
+        pattern = re.compile(r"\blive\.", re.IGNORECASE)
+        offenders = [str(p) for p in _skill_functional_files() if pattern.search(p.read_text(encoding="utf-8"))]
+        assert offenders == []
+
     def test_example_template_is_a_valid_template_definition(self):
         template = EXAMPLE_ROOT / "src" / "templates" / "cdc_ingestion_template.json"
         schema = SCHEMAS / "spec_template_definition.json"
@@ -65,7 +95,8 @@ class TestExampleSpecs:
         assert ok, errors
 
 
-def _scaffold(output_dir: Path, *extra: str, name: str = "retail", environments: str | None = None):
+def _scaffold(output_dir: Path, *extra: str, name: str = "retail", group: str | None = "retail_bronze",
+              environments: str | None = None):
     cmd = [
         sys.executable,
         str(SCRIPTS / "scaffold_lakeflow_bundle.py"),
@@ -75,6 +106,8 @@ def _scaffold(output_dir: Path, *extra: str, name: str = "retail", environments:
         "--output-dir", str(output_dir),
         *extra,
     ]
+    if group is not None:
+        cmd.extend(["--group", group])
     if environments is not None:
         cmd.extend(["--environments", environments])
     return subprocess.run(cmd, capture_output=True, text=True)
@@ -107,7 +140,7 @@ class TestScaffoldBoilerplate:
         _scaffold(tmp_path)
         resource = yaml.safe_load((tmp_path / "retail" / "resources" / "retail_pipeline.yml").read_text(encoding="utf-8"))
         pipeline = resource["resources"]["pipelines"]["retail_pipeline"]
-        assert pipeline["configuration"]["pipeline.dataFlowGroupFilter"] == "retail"
+        assert pipeline["configuration"]["pipeline.dataFlowGroupFilter"] == "retail_bronze"
         assert pipeline["configuration"]["framework.sourcePath"] == "${var.framework_source_path}"
 
     def test_substitution_tokens_follow_naming_standard(self, tmp_path: Path):
@@ -135,6 +168,15 @@ class TestScaffoldBoilerplate:
         result = _scaffold(tmp_path)
         assert result.returncode != 0
         assert "Refusing to overwrite" in result.stderr
+
+    def test_group_is_required_and_accepts_a_list(self, tmp_path: Path):
+        assert _scaffold(tmp_path / "a", group=None).returncode != 0
+        result = _scaffold(tmp_path / "b", group="retail_bronze,retail_silver")
+        assert result.returncode == 0, result.stderr
+        resource = yaml.safe_load((tmp_path / "b" / "retail" / "resources" / "retail_pipeline.yml").read_text())
+        config = resource["resources"]["pipelines"]["retail_pipeline"]["configuration"]
+        assert config["pipeline.dataFlowGroupFilter"] == "retail_bronze,retail_silver"
+        assert _scaffold(tmp_path / "c", group="bad group").returncode != 0
 
     def test_rejects_path_traversal_in_name(self, tmp_path: Path):
         result = _scaffold(tmp_path, name="../escape")

@@ -54,7 +54,7 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 | `data_flow_id` | `<entity>_<layer>` | `customers_bronze` |
 | Spec filename | `<entity>_<layer>_main.<ext>` | `customers_bronze_main.json` |
 | Source node | `v_<source_name>` | `v_customers` |
-| Transformation node | `t_<step_name>` (or `v_<entity>_<step>`) | `t_orders_clean` |
+| Transformation node | `v_<entity>_<step>` | `v_orders_clean` |
 | Target node | `target_<target_table>` | `target_customers_bronze` |
 | Schema / DQE files | `<entity>_schema.json`, `<entity>_dqe.json` | `customers_schema.json` |
 | Layer schema tokens | `{bronze_schema}`, `{silver_schema}`, `{gold_schema}` | `main.retail_bronze` |
@@ -77,7 +77,7 @@ If the user supplies naming standards (in the prompt or a document) or the targe
 
 ```bash
 python scripts/scaffold_lakeflow_bundle.py \
-  --name retail --catalog main --schema retail \
+  --name retail --group retail_bronze --catalog main --schema retail \
   --layer bronze --environments dev,test,prod \
   --workspace-host "https://<your-workspace>.cloud.databricks.com"
 ```
@@ -127,6 +127,8 @@ A complete, validated bundle is in `examples/retail_pipeline/`. Use it as the re
 
 - **Use nodespec keys.** Nodespec is `snake_case`. Keep camelCase only for Spark option names (`cloudFiles.format`, `kafka.bootstrap.servers`) and for legacy specs.
 - **Wire every node explicitly.** A target lists what feeds it in `sources`. A SQL transformation names its input inside the SQL (`FROM STREAM(v_customers)`). A Python transformation names its input in `config.source`.
+- **Reference the view name, not just the node name.** A source or transformation becomes a view named after the node with a `v_` prefix added when the name does not already start with `v_` (`orders_clean` becomes `v_orders_clean`). Start node names with `v_` so SQL can use the node name as written.
+- **Do not use `live.`.** The `LIVE` schema is deprecated in SDP's default publishing mode. Read tables as `{<schema_token>}.<table>`, using the substitution token for the table's schema (for example `{silver_schema}.orders_silver`), whether the same pipeline or another pipeline produces them.
 - **Do not write an empty quarantine.** Omit `quarantine` for no quarantine. `"quarantine": {}` is invalid.
 - **Set `framework.sourcePath` from the variable, with no prefix.** Write `${var.framework_source_path}`. The variable already holds the full `/Workspace/...` path, so adding `/Workspace/` produces `/Workspace//Workspace/...`.
 - **Use the right configuration keys.** Log level is `logLevel`. Operational metadata is `features.operationalMetadataEnabled` in the spec, or `config_flags` on a target. Builder threading is `pipeline_builder_disable_threading` and `override_max_workers`. There is no `parallelization` block.

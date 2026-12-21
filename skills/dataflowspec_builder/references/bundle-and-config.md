@@ -26,8 +26,7 @@ my_pipeline/
     │       ├── expectations/        # data quality expectations
     │       └── dml/                 # optional .sql files
     ├── templates/                   # reusable template definitions (optional)
-    ├── local/
-    │   └── python/                  # reusable Python modules (optional)
+    ├── python/                      # reusable Python modules (optional)
     └── pipeline_configs/
         └── <env>_substitutions.json # tokens per environment
 ```

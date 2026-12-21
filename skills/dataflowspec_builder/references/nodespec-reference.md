@@ -26,14 +26,14 @@ Every node has `name`, `node_type`, and (except targets) a kind field. Optional 
 | `transformation` | `transformation_type` | `sql`, `python` | A view |
 | `target` | `target_type` (optional, default `delta`) | `delta`, `delta_sink`, `foreach_batch_sink`, `custom_python_sink`, `kafka_sink` | A table or sink |
 
-Node names must be unique inside the spec. A source or transformation view is named after its node name unless `output_view_name` is set.
+Node names must be unique inside the spec. A source or transformation becomes a view named after its node, with a `v_` prefix added when the name does not already start with `v_` (node `orders_clean` gives view `v_orders_clean`). `output_view_name` overrides this. SQL must use the view name.
 
 The framework picks the spec target (the table that drives the main flow) automatically. Other targets become staging tables. Do not mark a primary target.
 
 ## Wiring nodes together
 
 - A **target** lists what feeds it in `config.sources`. Each item is an upstream node name, or `{ "view": "<node>", "flow": "<flow name>" }` to pin a flow name.
-- A **SQL transformation** names its inputs in the SQL: `FROM STREAM(v_customer)` for streaming, or `FROM live.<table>` for a table.
+- A **SQL transformation** names its inputs in the SQL: `FROM STREAM(v_customer)` for streaming, or `FROM {<schema_token>}.<table>` for a table, where the token holds that table's schema (for example `{silver_schema}`). Do not use the deprecated `live.` prefix.
 - A **Python transformation** names its upstream node in `config.source`. Set it whenever you chain transformations.
 - A **source** names what it reads (`database` and `table`, `path`, or `reader_options`).
 
@@ -49,7 +49,7 @@ Flow names default to `f_<node name>`. Pin the flow name with the object form if
 | `database` | Schema that holds `table`. |
 | `table_path` | Alternative to `database` and `table`. |
 | `mode` | `stream` (default) or `batch`. |
-| `cdf_enabled` | Read the Change Data Feed. |
+| `cdf_enabled` | Read the Change Data Feed. The source table must have `delta.enableChangeDataFeed` set. When a target in the same bundle writes that table, set it in that target's `table_properties`. |
 | `cdf_change_type_override` | Subset of `insert`, `update_postimage`, `delete`. |
 | `select_exp`, `where_clause` | Arrays of SQL expressions. |
 | `schema_path` | `.json` or `.ddl` file. |
