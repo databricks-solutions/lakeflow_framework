@@ -16,6 +16,7 @@ from pyspark.sql import SparkSession
 from pyspark.sql.types import StructType
 
 from lakeflow_framework.constants import (
+    DLTPipelineSettingKeys,
     SupportedSpecFormat,
     PipelineBundleSuffixesJson,
     PipelineBundleSuffixesYaml,
@@ -348,7 +349,7 @@ def get_data_from_files_parallel(
 def get_pipeline_update_id(spark: SparkSession) -> str:
     """
     Get the pipeline update id from the spark conf.
-    This is only populated post initialisation of the pipeline, by an event hook in DltPipelineBuilder.
+    The pipeline runtime sets ``spark.pipelines.updateId`` before the pipeline graph is defined.
     
     Args:
         spark (SparkSession): The Spark session to use for the pipeline.
@@ -356,7 +357,7 @@ def get_pipeline_update_id(spark: SparkSession) -> str:
     Returns:
         str: The pipeline update id.
     """
-    return spark.conf.get("pipeline.pipeline_update_id", None)
+    return spark.conf.get(DLTPipelineSettingKeys.PIPELINE_UPDATE_ID, None)
 
 
 def get_table_versions(spark, source_view_dict: Dict[str, str]) -> DataFrame:

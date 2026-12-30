@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 import json
 import os
 
-from pyspark import pipelines as dp
 from pyspark.dbutils import DBUtils
 import pyspark.sql.types as T
 from pyspark.sql import SparkSession
@@ -164,15 +163,6 @@ class DLTPipelineBuilder:
         # Initialize pipeline details singleton
         pipeline_config.initialize_pipeline_details(self.pipeline_details)
 
-        # Get the pipeline update id via event hook (only method at the moment)
-        # This only gets populated post initiliazation. Currently retrieved in operational_metadata.py
-        @dp.on_event_hook
-        def update_id_hook(event):
-            if self.spark.conf.get("pipeline.pipeline_update_id", "") == "":
-                update_id = event.get("origin", {}).get("update_id", "")
-                if update_id:
-                    self.spark.conf.set("pipeline.pipeline_update_id", update_id)
-        
         # Load dataflow filters
         self.logger.info("Loading Dataflow Filters...")
         self.dataflow_spec_filters = {
