@@ -43,17 +43,21 @@ An issue is accepted when all of these hold:
 
 ## Pipeline state compatibility
 
-Running pipelines keep state that SDP ties to dataset and flow names: streaming checkpoints, the pipeline graph, and table lineage. A framework upgrade must let an existing pipeline continue with a normal refresh. It must never require a full refresh.
+Running pipelines keep state that SDP ties to streaming flow names, to the tables those flows read, and to target tables: streaming checkpoints, the pipeline graph, and table lineage. A framework upgrade must let an existing pipeline continue with a normal refresh. It must never require a full refresh.
 
 For a dataflow spec the user has not changed, a framework change must not change:
 
-- a flow name, including names the framework derives (for example `f_<view>`)
-- a view name, including derived names (for example `v_<source>`)
+- the name of a streaming flow (append, merge, apply changes, snapshot), including names the framework derives (for example `f_<view>` and `f_<view>_<n>`). SDP keys a streaming checkpoint by the [flow name](https://docs.databricks.com/aws/en/ldp/flow-examples), so a renamed flow starts with an empty checkpoint. An append target reads its whole source again and silently gets duplicate rows. An apply changes flow reprocesses its whole source. Materialized view flow names are not affected, because the framework creates a materialized view by its table name.
+- the table an existing streaming flow reads, including by inserting a table (a staging table or another target) between an existing source and target. The checkpoint records which table it reads, so the next run fails with `DIFFERENT_DELTA_TABLE_READ_BY_STREAMING_SOURCE`.
 - a target table name, its type (streaming table or materialized view), or the database it is qualified with
-- the source an existing flow reads, its flow type (append, merge, apply changes), or its CDC settings (keys, sequence column, SCD type)
-- the shape of the existing DAG. Inserting a node or hop (a view, a staging table, a transformation) between an existing source and target changes the existing flow's input.
+- an existing flow's flow type (append, merge, apply changes) or its CDC settings (keys, sequence column, SCD type)
+- the stateful operations in an existing streaming flow's query, such as aggregations, `dropDuplicates`, watermarks, and stream-stream joins
 
-Additive changes are safe: new datasets and flows with new names, placed after the last existing target or on a new independent branch. A spec that failed before the change has no running state, so new names for it are safe.
+These changes are safe with a normal refresh:
+
+- adding, removing, or renaming a temporary view, including inserting a view (for example a transformation) between an existing source and target, as long as each streaming flow keeps its name and still reads the same tables. SDP inlines a view into the query of each flow that reads it, so a view holds no state. Rows already written stay as they are. New rows follow the changed query, and a column the query stops producing stays in the table, null for new rows. In a nodespec spec an unnamed flow is named after its input (`f_<input>`), so pointing a target at a new transformation renames the flow unless the flow name is pinned with `{ "view": ..., "flow": ... }`.
+- adding or removing data quality on a target (expectations, flag quarantine, or table quarantine). Expectations apply to new rows only, and rows already written stay as they are. Table quarantine adds a new quarantine flow, which starts from the beginning of the source, so the quarantine table also receives historical failing rows that are already in the target. Removing table quarantine leaves the quarantine table in place, no longer updated.
+- additive changes: new datasets and flows with new names, placed after the last existing target or on a new independent branch. A spec that failed before the change has no running state, so new names for it are safe.
 
 A change that breaks state is a breaking change. It needs the reversal decision gate, maintainer coordination, and upgrade notes that name who must full refresh. Prove compatibility with the upgrade test (see the test ladder). Inspection alone is not proof.
 

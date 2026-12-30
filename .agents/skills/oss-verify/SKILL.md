@@ -46,7 +46,7 @@ Follow the `framework-non-breaking-upgrade-verify` skill. It proves [pipeline st
 
 - Run it for every runtime change in `src/lakeflow_framework/`, after the critic has passed the final code. It uses its own isolated namespace, so it does not conflict with the sample end-to-end environment, but run the two one after the other, not in parallel.
 - Choose the pipelines that exercise the changed code. When the change fixes a spec that used to fail, add the reproducing spec to the new side only, as the skill describes.
-- A transformer diff that renames a flow, view, or target, or changes the DAG shape, for a spec that worked on the base is a state break even before the workspace phases run. Send it back to `oss-implement`, or to the reversal decision gate in `oss-sdlc` when the break is intended.
+- A transformer diff that renames a streaming flow or a target, or puts a table in front of an existing flow, for a spec that worked on the base is a state break even before the workspace phases run. Added, removed, or renamed views are not. Send it back to `oss-implement`, or to the reversal decision gate in `oss-sdlc` when the break is intended.
 - A failed normal refresh or a lost checkpoint is a diff-caused failure unless the baseline check below shows otherwise.
 
 ## Fix loop and baseline check on `origin/main`
