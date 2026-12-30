@@ -11,19 +11,23 @@ description: >-
 
 # Framework non-breaking upgrade verify
 
-A fresh deploy and unit tests cannot show whether a running pipeline survives an upgrade. A renamed flow or view, a changed target, or a node inserted into the DAG can reset a checkpoint or fail a normal refresh while a clean install still looks fine. This skill proves [pipeline state compatibility](../../../AGENTS.md#pipeline-state-compatibility) with a real upgrade.
+A fresh deploy and unit tests cannot show whether a running pipeline survives an upgrade. A renamed streaming flow, a changed target, or a table inserted in front of an existing flow can reset a checkpoint or fail a normal refresh while a clean install still looks fine. This skill proves [pipeline state compatibility](../../../AGENTS.md#pipeline-state-compatibility) with a real upgrade.
 
 ## What breaks state
 
 Treat each of these as breaking until the upgrade test passes. For a spec the user did not change, the framework change must not:
 
-- rename a flow, including derived names such as `f_<view>`
-- rename a view, including derived names such as `v_<source>`
+- rename a streaming flow, including derived names such as `f_<view>` and `f_<view>_<n>`. The checkpoint is keyed by flow name, so an append target silently gets its whole source again as duplicates. Materialized view flow names are safe to change, because the framework creates a materialized view by its table name.
+- change the table an existing streaming flow reads, including inserting a table (staging table or target) between an existing source and target. The next run fails with `DIFFERENT_DELTA_TABLE_READ_BY_STREAMING_SOURCE`.
 - rename a target table, change its type (streaming table or materialized view), or change the database it is qualified with
-- change the source an existing flow reads, its flow type (append, merge, apply changes), or its CDC keys, sequence column, or SCD type
-- insert a node or hop (a view, staging table, or transformation) between an existing source and target. Only add after the last existing target, or on a new independent branch.
+- change an existing flow's flow type (append, merge, apply changes), or its CDC keys, sequence column, or SCD type
+- change the stateful operations in an existing streaming flow's query (aggregations, `dropDuplicates`, watermarks, stream-stream joins)
 
-New datasets and flows with new names are additive and safe. A spec that failed on the base framework has no running state, so its names may change.
+Safe with a normal refresh:
+
+- adding, removing, or renaming a temporary view, including inserting a view or a transformation between an existing source and target, as long as each streaming flow keeps its name and reads the same tables. A view is inlined into each flow's query and holds no state. In a nodespec spec, check that the derived flow name (`f_<input>`) does not change. Pin it with `{ "view": ..., "flow": ... }` if the target's input changes.
+- adding or removing data quality on a target. New rows follow the new rules. Adding table quarantine backfills the quarantine table with historical failing rows from the whole source.
+- new datasets and flows with new names. A spec that failed on the base framework has no running state, so its names may change.
 
 ## Isolation
 
@@ -56,7 +60,7 @@ Run the phases in order. Each workspace phase is long, so run it in the backgrou
    python $S/snap.py ../lff_upgrade_new/src ../lff_upgrade_new/samples scratch/upgrade_test/after.json
    python -c "import json;b=json.load(open('scratch/upgrade_test/before.json'));a=json.load(open('scratch/upgrade_test/after.json'));print([p for p in b if b[p]!=a[p]])"
    ```
-   Every changed spec must be explained by the change. A changed flow, view, or target name, or a changed DAG shape, in a spec that worked on the base is a state break (see What breaks state). `snap.py` covers nodespec specs only. For other spec types, compare that transformer's output too.
+   Every changed spec must be explained by the change. In a spec that worked on the base, a changed streaming flow name, a changed target, or a table inserted in front of an existing flow is a state break (see What breaks state). Added, removed, or renamed views are not. `snap.py` covers nodespec specs only. For other spec types, compare that transformer's output too.
 3. **Choose the pipelines.** Set `PIPELINES` to the resource keys relevant to the change. The default is every pipeline in `feature_samples_run_job` except Kafka, which needs a broker. When the change affects a spec type no feature pipeline uses, add a reproducing spec to an existing feature pipeline's group in the new worktree (see Fixes for specs that used to fail).
 4. **Feature-specific checks.** Write a checks file in `scratch/upgrade_test/checks.json` and set `CHECKS` to its path. Each entry is a SQL assertion. `verify.py` documents the format. Keep it to what the change must prove, for example row counts of a new target or the inserted rows reaching it.
 5. **`base`.** Deploys the base framework and samples, runs `feature_samples_run_job`, saves pipeline IDs and row counts. In a new namespace the samples deploy log must say `N created`. `N changed` means cached bundle state retargeted an earlier deployment. Confirm every job task is `SUCCESS` with `databricks jobs get-run <run_id>`, not only the job.
@@ -67,7 +71,8 @@ Run the phases in order. Each workspace phase is long, so run it in the backgrou
 ## Pass criteria
 
 - Every selected pipeline completes a normal refresh with `full_refresh=False`.
-- Every flow and dataset that the base update defined, read from the pipeline event log, is still defined by the refreshed update. A renamed or removed flow, view, or table shows up as missing. New names are reported as additive.
+- Every streaming flow that the base update defined, read from the pipeline event log, still exists under the same name, writes to the same table with the same flow type, and reads the same tables, followed through any views. Every base table is still defined. Any difference fails.
+- An added, removed, or changed view is a `WARN` that says what happens to the data (checkpoints kept, only new rows follow the change, a dropped column stays null for new rows), not a failure, because views hold no state. Read every `WARN` and confirm it matches the intent of the change. New streaming flows are `INFO`: they start from the beginning of their source.
 - Every table from the base run still exists, and none lost rows.
 - When `feature_samples_pipeline_general` is refreshed, `tgt_append_view_flow` grew by exactly the 2 inserted rows, so that append stream resumed from its checkpoint. A reset would re-append everything.
 - The feature-specific checks pass.

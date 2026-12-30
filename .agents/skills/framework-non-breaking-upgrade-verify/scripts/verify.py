@@ -4,8 +4,12 @@ usage: <venv>/bin/python verify.py <state_dir> <profile> <catalog.schema> [check
 
 Generic checks:
   - every refreshed pipeline completed with full_refresh=False
-  - every flow and dataset the base update defined is still defined by the refresh
-    update (a rename or removal shows up as missing; new names are additive)
+  - every streaming flow the base update defined still exists under the same name,
+    writes to the same table with the same flow type, and reads the same tables
+    (followed through any views). Any difference is a FAIL.
+  - views hold no state, so an added, removed, or changed view is a WARN that says
+    what happens to the data, not a FAIL. New streaming flows are INFO.
+  - every table the base update defined is still defined
   - every table from the base run still exists and none lost rows
   - tgt_append_view_flow grew by exactly the 2 inserted rows (checkpoint resumed),
     when feature_samples_pipeline_general was refreshed
@@ -40,29 +44,142 @@ def sql(profile, schema, query):
     return json.loads(out)[0][0]
 
 
-def definitions(profile, pipeline_id):
-    """{update_id: set of defined flow and dataset names} from the pipeline event log.
+def warn(msg):
+    print("WARN " + msg)
 
-    The CLI follows every page, so ``--max-results`` only sets the page size.
+
+def definitions(profile, pipeline_id):
+    """{update_id: {"flows": {name: flow}, "datasets": {name: type}}} from the pipeline event log.
+
+    A flow is {"type", "output", "inputs"}. Views appear as flows of type VIEW whose
+    output is the view. The REST events API is used because
+    ``databricks pipelines list-pipeline-events`` drops the event ``details``.
     """
-    out = subprocess.run(
-        [
-            "databricks", "pipelines", "list-pipeline-events", pipeline_id, "--max-results", "250", "--profile",
-            profile, "-o", "json"
-        ],
-        check=True,
-        capture_output=True,
-        text=True).stdout
-    events = json.loads(out or "[]")
-    events = events if isinstance(events, list) else events.get("events", [])
+    events, token = [], None
+    while True:
+        path = f"/api/2.0/pipelines/{pipeline_id}/events?max_results=250"
+        if token:
+            path += f"&page_token={token}"
+        out = subprocess.run(
+            ["databricks", "api", "get", path, "--profile", profile], check=True, capture_output=True, text=True).stdout
+        page = json.loads(out or "{}")
+        events += page.get("events", [])
+        token = page.get("next_page_token")
+        if not token:
+            break
     defined = {}
     for e in events:
-        origin = e.get("origin", {})
+        origin, details = e.get("origin", {}), e.get("details", {})
+        update = defined.setdefault(origin.get("update_id"), {"flows": {}, "datasets": {}})
         if e.get("event_type") == "flow_definition" and origin.get("flow_name"):
-            defined.setdefault(origin.get("update_id"), set()).add(f"flow {origin['flow_name']}")
+            d = details.get("flow_definition", {})
+            update["flows"][origin["flow_name"]] = {
+                "type": d.get("flow_type"),
+                "output": d.get("output_dataset"),
+                "inputs": sorted(d.get("input_datasets") or [])
+            }
         elif e.get("event_type") == "dataset_definition" and origin.get("dataset_name"):
-            defined.setdefault(origin.get("update_id"), set()).add(f"dataset {origin['dataset_name']}")
+            update["datasets"][origin["dataset_name"]] = details.get("dataset_definition", {}).get("dataset_type")
     return defined
+
+
+EXTERNAL = "<table outside the pipeline>"
+
+
+def source_tables(flow, views, seen=()):
+    """The tables a flow reads, following its inputs through views (views hold no state).
+
+    The event log names only datasets defined in the pipeline. A view that reads a
+    table outside the pipeline lists no inputs, so it counts as EXTERNAL. If an
+    upgrade switches a stream to a different external table, the normal refresh
+    itself fails with DIFFERENT_DELTA_TABLE_READ_BY_STREAMING_SOURCE, which the
+    refresh check catches.
+    """
+    tables = set()
+    for name in flow["inputs"]:
+        if name in views and name not in seen:
+            tables |= source_tables(views[name], views, seen + (name,)) or {EXTERNAL}
+        else:
+            tables.add(name)
+    return tables
+
+
+def compare(key, base, new):
+    """Fail on changes that break streaming state; warn on view changes, which do not."""
+
+    def split(update):
+        views = {f["output"]: f for f in update["flows"].values() if f["type"] == "VIEW"}
+        mvs = {
+            n: f
+            for n, f in update["flows"].items()
+            if f["type"] != "VIEW" and update["datasets"].get(f["output"]) == "MATERIALIZED_VIEW"
+        }
+        streams = {n: f for n, f in update["flows"].items() if f["type"] != "VIEW" and n not in mvs}
+        return views, mvs, streams
+
+    b_views, b_mvs, b_streams = split(base)
+    n_views, n_mvs, n_streams = split(new)
+    check(base["flows"], f"{key}: base update has {len(b_streams)} streaming flows to compare")
+
+    for name, bf in sorted(b_streams.items()):
+        nf = n_streams.get(name)
+        if not nf:
+            check(
+                False, f"{key}: streaming flow {name} is missing from the refresh. SDP keys a streaming "
+                "checkpoint by flow name, so a renamed or removed flow loses its checkpoint: under a new "
+                "name an append target reads its whole source again as duplicates, and an apply changes "
+                "flow reprocesses everything")
+            continue
+        check(
+            nf["output"] == bf["output"], f"{key}: streaming flow {name} writes to {nf['output']} "
+            f"(base: {bf['output']})")
+        check(
+            nf["type"] == bf["type"], f"{key}: streaming flow {name} has flow type {nf['type']} "
+            f"(base: {bf['type']})")
+        b_src, n_src = source_tables(bf, b_views), source_tables(nf, n_views)
+        why = (
+            "" if b_src == n_src else ". The checkpoint records which table a stream reads, so a different "
+            "table fails with DIFFERENT_DELTA_TABLE_READ_BY_STREAMING_SOURCE")
+        check(b_src == n_src, f"{key}: streaming flow {name} reads tables {sorted(n_src)} (base: {sorted(b_src)}){why}")
+        if b_src == n_src and bf["inputs"] != nf["inputs"]:
+            warn(
+                f"{key}: streaming flow {name} now reads {nf['inputs']} instead of {bf['inputs']}. It still "
+                f"reads the same tables {sorted(n_src)}, so it keeps its checkpoint and continues from where "
+                "it stopped. Rows already written are unchanged. New rows follow the changed views, and a "
+                "column the views stop producing stays in the table, null for new rows")
+
+    for name in sorted(set(n_streams) - set(b_streams)):
+        print(
+            f"INFO {key}: new streaming flow {name} into {n_streams[name]['output']}. It has no checkpoint "
+            "yet, so it starts from the beginning of its source (for example a new quarantine flow "
+            "backfills historical rows)")
+    for name in sorted(set(b_mvs) - set(n_mvs)):
+        warn(
+            f"{key}: materialized view flow {name} is no longer defined. Materialized views hold no "
+            "streaming checkpoint, so this only matters if the table itself is gone (see the table check)")
+
+    for view in sorted(set(b_views) - set(n_views)):
+        warn(
+            f"{key}: view {view} was removed. Views hold no state: SDP inlines a view into each flow that "
+            "reads it. Flows that read through it keep their checkpoints if they still read the same tables "
+            "(checked above). New rows no longer get its logic, and a column it produced stays in the "
+            "table, null for new rows")
+    for view in sorted(set(n_views) - set(b_views)):
+        warn(
+            f"{key}: view {view} was added (reads {n_views[view]['inputs']}). Views hold no state, so flows "
+            "that now read through it keep their checkpoints if they still read the same tables (checked "
+            "above). Only new rows get its logic. Rows already written are unchanged")
+    for view in sorted(set(b_views) & set(n_views)):
+        if b_views[view]["inputs"] != n_views[view]["inputs"]:
+            warn(
+                f"{key}: view {view} now reads {n_views[view]['inputs']} instead of "
+                f"{b_views[view]['inputs']}. Views hold no state; the flows that read it are checked "
+                "above for the tables they read")
+
+    for name, kind in sorted(base["datasets"].items()):
+        if kind != "VIEW":
+            check(name in new["datasets"], f"{key}: {kind.lower() if kind else 'dataset'} {name} still "
+                  "defined")
 
 
 def main():
@@ -80,11 +197,8 @@ def main():
             check(False, f"{key}: no base update recorded, cannot compare definitions")
             continue
         defined = definitions(profile, result["pipeline_id"])
-        base, new = defined.get(result["base_update_id"], set()), defined.get(result["update_id"], set())
-        missing = sorted(base - new)
-        check(base and not missing, f"{key}: all {len(base)} base flows and datasets still defined {missing or ''}")
-        if new - base:
-            print(f"INFO {key}: new definitions (additive): {sorted(new - base)}")
+        empty = {"flows": {}, "datasets": {}}
+        compare(key, defined.get(result["base_update_id"], empty), defined.get(result["update_id"], empty))
 
     b, a = before["counts"], after["counts"]
     for label, skipped in (("base", before["skipped"]), ("after", after["skipped"])):
