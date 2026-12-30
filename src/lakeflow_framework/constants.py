@@ -31,6 +31,7 @@ class DLTPipelineSettingKeys:
     PIPELINE_LAYER: str = "pipeline.layer"
     PIPELINE_TARGET: str = "pipelines.target"
     PIPELINE_SCHEMA: str = "pipelines.schema"
+    PIPELINE_UPDATE_ID: str = "spark.pipelines.updateId"
     WORKSPACE_HOST: str = "workspace.host"
 
 

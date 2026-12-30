@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import logging
 
@@ -252,3 +253,22 @@ class TestSetLogger:
         logger = utility.set_logger("lakeflow.test.compat", "WARNING")
         assert logger.name == "lakeflow.test.compat"
         assert logger.level == logging.WARNING
+
+
+class TestGetPipelineUpdateId:
+
+    class _Spark:
+
+        def __init__(self, conf_values):
+            self.conf = SimpleNamespace(get=lambda key, default=None: conf_values.get(key, default))
+
+    def test_reads_runtime_update_id(self):
+        spark = self._Spark({"spark.pipelines.updateId": "update-123"})
+        assert utility.get_pipeline_update_id(spark) == "update-123"
+
+    def test_returns_none_when_not_in_a_pipeline(self):
+        assert utility.get_pipeline_update_id(self._Spark({})) is None
+
+    def test_ignores_legacy_event_hook_key(self):
+        spark = self._Spark({"pipeline.pipeline_update_id": "stale-id"})
+        assert utility.get_pipeline_update_id(spark) is None
