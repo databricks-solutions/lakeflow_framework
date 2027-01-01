@@ -46,6 +46,7 @@ Do not start any other stage during intake.
    - `risky` (`feature_samples` + all 4 `pattern_samples` runs, `--runs 4`): touches CDC/SCD (`cdc.py`, `flows/merge.py`), snapshot CDC (`cdc_snapshot.py`), stateful or multi-source streaming (`sources/delta_join.py`, `sources/delta.py`, `sources/cloud_files.py`), schema evolution (`schema.py`, `_ddl_parsing.py`), or core orchestration / spec engine (`dlt_pipeline_builder.py`, `dataflow/dataflow.py`, `dataflow/flow_group.py`, `dataflow_spec_builder/`).
    - `standard` (`feature_samples` + Day 1 `pattern_samples`, `--runs 1`): all other runtime changes.
    - `none`: docs, CI, tests, or tooling changes with no runtime effect.
+   - For every runtime change, also name the pipelines the upgrade test (`framework-non-breaking-upgrade-verify`) should cover, and say whether the likely fix changes any flow, view, or target name, or the DAG shape, for specs that already work. Such a change breaks [pipeline state compatibility](../../../AGENTS.md#pipeline-state-compatibility) and goes to the reversal decision gate.
 8. Check for real gaps. Ask a question only when the answer changes the user-visible contract, cannot be derived from the code, docs, history, or a sensible default, and is expensive to reverse if guessed wrong. Everything else becomes an assumption: state it, and the critic will challenge it. Do not run discovery on feature issues, because they are expected to arrive shaped. List the questions in the Gate 1 block so the human answers once.
 9. Note whether the likely fix would reverse a prior-fix constraint (a default, a config meaning, a tested behaviour, or documented behaviour). If so, say so under the constraints and name the options. The human picks at the decision gate in `oss-sdlc` once implementation reaches it, or at Gate 1 when the options are already clear.
 10. Decide: accept, needs information, or decline. A decline must name the principle it fails. Use "needs information" only for a gap that survived step 8.
@@ -62,6 +63,7 @@ Do not start any other stage during intake.
 - Assumptions: <decisions made without asking> | none
 - Principles: simple: pass/fail | wrap: pass/fail | DABs: pass/fail
 - Sample scope: standard (--runs 1) | risky (--runs 4, <reason>) | none
+- Upgrade test: <pipelines> | none; state break: no | yes (<names or DAG change>)
 - Related issues: #N (same cause) | none
 - Disclosure: public-safe | needs approval (<reason>)
 

@@ -31,6 +31,7 @@ Report each finding under one lens.
 3. **Repo style and consistency.** Deviations from neighbouring modules in naming, layout, error handling, logging, config and schema conventions, docstrings, and `yapf` formatting. A new helper that duplicates an existing utility is blocking.
 4. **Performance.** Driver-side collects, Python UDFs where native functions exist, unnecessary shuffles or wide joins, repeated schema inference or reads, per-row loops when building dataflows, and unbounded memory use on hot paths.
 5. **Security.** Secrets or tokens in code, logs, samples, or specs. SQL or expressions built from unvalidated input. Unsafe `eval`, `exec`, `pickle`, or shell `subprocess`. Path traversal. New dependencies without pinning or justification. Over-broad bundle grants. PII in logs or sample data. Workflow changes that widen token permissions or run untrusted pull request content.
+6. **Pipeline state compatibility.** Apply [pipeline state compatibility](../../../AGENTS.md#pipeline-state-compatibility). For a spec the user did not change, flag any change to a flow, view, or target name (including names the framework derives), a target type or database, an existing flow's source, flow type, or CDC settings, or a node inserted between an existing source and target. Only additions after the last target or on a new branch are safe. A spec that failed before the change has no state to break. Report a state break without an approved decision as `reversal`. Name the upgrade test pipelines that would prove the change safe.
 
 ## Tools
 

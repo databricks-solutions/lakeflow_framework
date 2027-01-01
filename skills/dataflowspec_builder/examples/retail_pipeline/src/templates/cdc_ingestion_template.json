@@ -1,0 +1,46 @@
+{
+    "name": "cdc_ingestion_template",
+    "parameters": {
+        "dataFlowId": {"type": "string", "required": true},
+        "sourceTable": {"type": "string", "required": true},
+        "targetTable": {"type": "string", "required": true},
+        "schemaPath": {"type": "string", "required": true},
+        "keys": {"type": "list", "required": true},
+        "sequenceBy": {"type": "string", "required": true}
+    },
+    "template": {
+        "data_flow_id": "${param.dataFlowId}",
+        "data_flow_group": "retail_bronze",
+        "nodes": [
+            {
+                "name": "v_${param.sourceTable}",
+                "node_type": "source",
+                "source_type": "delta",
+                "config": {
+                    "mode": "stream",
+                    "database": "{bronze_schema}",
+                    "table": "${param.sourceTable}",
+                    "cdf_enabled": true
+                }
+            },
+            {
+                "name": "target_${param.targetTable}",
+                "node_type": "target",
+                "config": {
+                    "database": "{bronze_schema}",
+                    "table": "${param.targetTable}",
+                    "table_properties": {
+                        "delta.enableChangeDataFeed": "true"
+                    },
+                    "schema_path": "${param.schemaPath}",
+                    "cdc_settings": {
+                        "keys": "${param.keys}",
+                        "sequence_by": "${param.sequenceBy}",
+                        "scd_type": "1"
+                    },
+                    "sources": ["v_${param.sourceTable}"]
+                }
+            }
+        ]
+    }
+}

@@ -11,8 +11,8 @@ resources:
             path: ${var.framework_source_path}/dlt_pipeline
 
       configuration:
-        bundle.sourcePath: /Workspace/${workspace.file_path}/src
-        framework.sourcePath: /Workspace/${var.framework_source_path}
+        bundle.sourcePath: ${workspace.file_path}/src
+        framework.sourcePath: ${var.framework_source_path}
         workspace.host: ${workspace.host}
         bundle.target: ${bundle.target}
         pipeline.layer: ${var.layer}
