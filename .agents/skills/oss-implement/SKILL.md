@@ -41,9 +41,10 @@ Work from the prior-fix constraints in the Gate 1 assessment. Do not search the 
    - Keep changes backwards compatible unless the issue requires otherwise.
    - Reuse existing helpers. Do not add a helper that duplicates one.
 3. Add unit tests under `tests/` that lock in the behaviour. Cover the happy path and the regression. If several issues share a cause, name them in the test docstring.
-4. Format the lines you added or changed with `yapf --style .style.yapf` (for example `--lines` ranges), if `yapf` is installed. The existing code is not yapf-clean, so do not run it over whole files: that rewrites unrelated lines. If `yapf` is not installed, say so in the summary.
-5. Run the unit tests you added, with `pytest <paths> -q`, and fix failures before finishing.
-6. Leave the changes uncommitted for `oss-pr`. Do not commit or push in this stage.
+4. Assess the end-user skill under `skills/`. If the change alters user-facing spec schemas, config keys, templates, patterns, CLI or bundle layout, or documented features, update the end-user skill in the same pull request. Record whether it was updated or why no update was needed in the output.
+5. Format the lines you added or changed with `yapf --style .style.yapf` (for example `--lines` ranges), if `yapf` is installed. The existing code is not yapf-clean, so do not run it over whole files: that rewrites unrelated lines. If `yapf` is not installed, say so in the summary.
+6. Run the unit tests you added, with `pytest <paths> -q`, and fix failures before finishing.
+7. Leave the changes uncommitted for `oss-pr`. Do not commit or push in this stage.
 
 ## Responding to critic findings
 
@@ -58,5 +59,6 @@ When `oss-critic` returns blocking findings, fix each one, re-run the affected t
 - Tests: `<command>`: pass/fail
 - Assumptions: <decisions made without asking> | none
 - Decisions: <decision gate picks> | none
+- End-user skill: updated (<paths>) | no update needed (<reason>)
 - Not done: commit, push, pull request (next stages)
 ```
