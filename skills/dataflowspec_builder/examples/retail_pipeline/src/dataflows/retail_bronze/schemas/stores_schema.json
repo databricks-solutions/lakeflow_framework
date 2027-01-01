@@ -1,0 +1,10 @@
+{
+    "type": "struct",
+    "fields": [
+        {"name": "store_id", "type": "long", "nullable": false, "metadata": {}},
+        {"name": "store_name", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "city", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "country_code", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "updated_at", "type": "timestamp", "nullable": false, "metadata": {}}
+    ]
+}

@@ -1,0 +1,51 @@
+{
+    "data_flow_id": "customers_bronze",
+    "data_flow_group": "retail_bronze",
+    "nodes": [
+        {
+            "name": "v_customers_landing",
+            "node_type": "source",
+            "source_type": "cloud_files",
+            "config": {
+                "mode": "stream",
+                "path": "{landing_path}/customers/",
+                "reader_options": {
+                    "cloudFiles.format": "json",
+                    "cloudFiles.inferColumnTypes": "false",
+                    "cloudFiles.schemaLocation": "{checkpoint_path}/customers"
+                },
+                "schema_path": "customers_schema.json"
+            }
+        },
+        {
+            "name": "target_customers_bronze",
+            "node_type": "target",
+            "config": {
+                "database": "{bronze_schema}",
+                "table": "customers_bronze",
+                "table_properties": {
+                    "delta.enableChangeDataFeed": "true"
+                },
+                "schema_path": "customers_schema.json",
+                "cdc_settings": {
+                    "keys": ["customer_id"],
+                    "sequence_by": "updated_at",
+                    "scd_type": "1"
+                },
+                "data_quality": {
+                    "enabled": true,
+                    "expectations_path": "customers_dqe.json",
+                    "quarantine": {
+                        "mode": "table",
+                        "target": {
+                            "target_format": "delta",
+                            "database": "{bronze_schema}",
+                            "table": "customers_quarantine"
+                        }
+                    }
+                },
+                "sources": ["v_customers_landing"]
+            }
+        }
+    ]
+}

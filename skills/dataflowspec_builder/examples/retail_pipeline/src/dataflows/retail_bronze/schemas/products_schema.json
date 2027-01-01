@@ -1,0 +1,10 @@
+{
+    "type": "struct",
+    "fields": [
+        {"name": "product_id", "type": "long", "nullable": false, "metadata": {}},
+        {"name": "product_name", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "category", "type": "string", "nullable": true, "metadata": {}},
+        {"name": "unit_price", "type": "decimal(10,2)", "nullable": true, "metadata": {}},
+        {"name": "updated_at", "type": "timestamp", "nullable": false, "metadata": {}}
+    ]
+}
